@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safe Road prototip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool that behaves like a shipped driving app, night cockpit
+   IDEA the instrument cluster and real road signs: the advised speed is a round speed-limit sign
+   PICTURE live top-down road whose curves carry their safe speed, the car moving along it
+   COLOUR asphalt-night ground, sign red, warning amber, info blue, road-marking white
+   TYPE Overpass (heir of Highway Gothic) 800 for figures, Overpass for text
+   LAYOUT laptop: road map left, cluster right, log and reports below; phone: map, cluster, controls, tabs at the bottom */
+:root{color-scheme:dark;--bg:#111317;--p:#191d23;--p2:#232930;--line:#2f363f;--ink:#f1f3f5;--mute:#a3acb6;--red:#e5322d;--amb:#ffb81c;--blue:#4a86f2;--road:#343a42;--mark:#e8ebee;--grass:#18201a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--blue)}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px max(4vw,16px);background:#0b0d10;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:38px;height:38px;flex:none}
+.brand b{display:block;font-size:20px;font-weight:800;line-height:1.1;letter-spacing:-.01em}
+.brand span{display:block;font-size:13px;color:var(--mute);line-height:1.2}
+.tabs{display:flex;gap:4px}
+.tabs a{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:10px;color:var(--mute);text-decoration:none;font-weight:600}
+.tabs a:hover{color:var(--ink)}
+.tabs a.on{background:var(--p2);color:var(--ink)}
+.tabs svg{width:20px;height:20px;flex:none}
+main{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+.vh{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:4px 0 16px}
+h1{margin:0;font-size:clamp(30px,4vw,42px);line-height:1.05;letter-spacing:-.02em;font-weight:800;text-wrap:balance}
+h2{margin:0 0 10px;font-size:18px;line-height:1.2;font-weight:800}
+p{margin:0 0 10px}
+.card{background:var(--p);border:1px solid var(--line);border-radius:16px;padding:16px}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--p2);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:#4f5864}
+.btn.pri{background:var(--amb);border-color:var(--amb);color:#14110a}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.wrap{white-space:normal;text-align:left}
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+label{font-size:14px;color:var(--mute);font-weight:600}
+select,input[type=number],input[type=text],input[type=tel],textarea{width:100%;min-height:44px;padding:9px 12px;font:inherit;font-size:16px;color:var(--ink);background:#0e1114;border:1px solid #3b434d;border-radius:10px}
+textarea{resize:vertical}
+input[type=file]{font:inherit;font-size:15px;color:var(--mute);max-width:100%}
+input[type=file]::file-selector-button{min-height:40px;margin-right:10px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--p2);color:var(--ink);font:inherit;cursor:pointer}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:var(--amb);border:3px solid #111}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--line)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--amb);border:3px solid #111}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);font-weight:600;font-size:15px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--amb);flex:none}
+.seg{display:inline-flex;padding:4px;border-radius:12px;background:var(--p2)}
+.seg button{min-height:40px;padding:6px 14px;border:0;border-radius:9px;background:none;color:var(--mute);font:inherit;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--ink);color:#111}
+.drive{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"map map map" "alert gauges ctl" "cond cond ctl";gap:14px}
+.fig{position:relative}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.map{grid-area:map;min-height:clamp(260px,26vw,330px);border-radius:18px;background:var(--grass);border:1px solid var(--line);overflow:hidden}
+.alert{grid-area:alert}
+.gauges{grid-area:gauges}
+.ctl{grid-area:ctl;align-content:start}
+.cond{grid-area:cond;align-self:end}
+.maptag{position:absolute;left:12px;top:12px;z-index:500;padding:6px 10px;border-radius:8px;background:rgba(11,13,16,.85);font-size:13px;color:var(--mute)}
+#lmap{position:absolute;inset:0;z-index:1;background:#1a1d21}
+#lmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+.recenter{position:absolute;right:12px;bottom:12px;z-index:500}
+.recenter[hidden]{display:none}
+.lab.on circle{stroke:var(--amb)}
+.alert{min-height:104px;padding:14px 16px;border-radius:14px;background:#1d2d4a;color:var(--ink)}
+.alert b{display:block;font-size:21px;line-height:1.15;font-weight:800}
+.alert span{display:block;margin-top:5px;font-size:15px}
+.alert.warn{background:var(--amb);color:#14110a}
+.alert.bad{background:var(--red);color:#fff}
+.gauges{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:var(--p);border:1px solid var(--line)}
+.spd{display:flex;align-items:baseline;gap:8px}
+.spd b{font-size:clamp(60px,9vw,92px);line-height:.9;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.spd small,.signw small{font-size:14px;color:var(--mute)}
+.signw{display:grid;justify-items:center;gap:6px;text-align:center;max-width:150px}
+.sign{width:clamp(96px,22vw,124px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:#fff;border:clamp(10px,2.4vw,13px) solid var(--red);color:#111;font-weight:800;font-size:clamp(34px,6vw,44px);line-height:1;font-variant-numeric:tabular-nums}
+.sign.hot{animation:pulse .9s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.ctl{padding:14px 16px;border-radius:16px;background:var(--p);border:1px solid var(--line);display:grid;gap:6px}
+.ctl .lr{display:flex;justify-content:space-between;gap:8px}
+.ctl .lr b{white-space:nowrap}
+.gpsOnly{display:none}
+.gps .gpsOnly{display:grid}
+.gps .simOnly{display:none}
+.cond{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cond div{display:grid;gap:4px}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:16px 0}
+.stat{padding:12px 14px;border-radius:14px;background:var(--p);border:1px solid var(--line)}
+.stat small{display:block;font-size:13px;color:var(--mute)}
+.stat b{font-size:26px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stat i{font-style:normal;font-size:14px;color:var(--mute);margin-left:6px;font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.log li{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:baseline;font-size:15px}
+.log li.empty,.clist li.empty{display:block;background:none;padding:0}
+.log time{color:var(--mute);font-variant-numeric:tabular-nums;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--blue);display:inline-block}
+.dot.warn{background:var(--amb)}
+.dot.bad{background:var(--red)}
+.empty{color:var(--mute);font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.chips button{min-height:40px;padding:6px 12px;border-radius:20px;border:1px solid var(--line);background:var(--p2);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.chips button.on{background:var(--ink);color:#111;border-color:var(--ink)}
+.rep{display:grid;gap:8px}
+.replist{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.replist li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:10px;border-radius:12px;background:var(--p2)}
+.replist img,.replist .ph{width:56px;height:56px;border-radius:8px;object-fit:cover;background:#0e1114;display:grid;place-items:center}
+.replist b{display:block;font-size:15px}
+.replist span{display:block;font-size:14px;color:var(--mute)}
+.replist .tag{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;background:#1d2d4a;font-size:13px;color:#cfe0ff}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"in top" "in res";grid-template-rows:auto 1fr;gap:16px;align-items:start}
+.cin{grid-area:in}
+.rtop{grid-area:top}
+.res{grid-area:res}
+.fg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.fg div{display:grid;gap:4px;align-content:start}
+.fg .full{grid-column:1/-1}
+.fg .rr{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:10px;align-items:center}
+.res{display:grid;gap:14px}
+.rtop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding:16px;border-radius:16px;background:var(--p);border:1px solid var(--line)}
+.verdict{font-size:clamp(22px,3vw,28px);line-height:1.1;font-weight:800;margin:0 0 6px}
+.verdict.bad{color:#ff6b62}
+.verdict.warn{color:var(--amb)}
+.verdict.ok{color:#8db4ff}
+.bars{display:grid;gap:12px;padding:16px;border-radius:16px;background:var(--p);border:1px solid var(--line)}
+.bar{display:grid;grid-template-columns:10.5em minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:15px}
+.bar .tr{position:relative;height:14px;border-radius:7px;background:var(--p2)}
+.bar .fl{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
+.bar .vk{position:absolute;top:-6px;bottom:-6px;width:3px;background:#fff;border-radius:2px}
+.bar b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rear{min-height:300px;border-radius:16px;background:linear-gradient(#141a24,#1b222c);border:1px solid var(--line);overflow:hidden}
+.rear text{paint-order:stroke;stroke:#161d27;stroke-width:4px;stroke-linejoin:round}
+.rearcap{font-size:15px;margin:0}
+.formula{margin-top:16px;display:grid;gap:8px;font-size:15px}
+.formula p{margin:0}
+.formula code{font-family:inherit;font-weight:600;color:#cfe0ff;overflow-wrap:anywhere}
+.fat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.rtpad{width:100%;min-height:230px;border:0;border-radius:16px;background:#2a3038;color:var(--ink);font:inherit;font-size:22px;font-weight:800;cursor:pointer;touch-action:manipulation;padding:16px}
+.rtpad.go{background:var(--amb);color:#14110a}
+.rtpad.early{background:var(--red);color:#fff}
+.rtres{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.rtres span{padding:6px 10px;border-radius:8px;background:var(--p2);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.kss{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px}
+.kss button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--p2);color:var(--ink);font:inherit;font-size:18px;font-weight:800;cursor:pointer}
+.kss button.on{background:var(--ink);color:#111}
+.vbox{padding:14px;border-radius:14px;background:var(--p2);margin-bottom:16px}
+.vbox b{display:block;font-size:21px;line-height:1.2}
+.vbox span{display:block;margin-top:4px;font-size:15px}
+.vbox.ok{background:#1d2d4a}
+.vbox.warn{background:var(--amb);color:#14110a}
+.vbox.bad{background:var(--red);color:#fff}
+.hist{display:grid;gap:10px}
+.hrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px}
+.hrow .tr{height:10px;border-radius:5px;background:var(--p2);position:relative}
+.hrow .fl{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.hrow b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.quiz{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+.scene{width:100%;max-width:560px;aspect-ratio:1;height:auto;border-radius:18px;border:1px solid var(--line);display:block}
+.hl{paint-order:stroke;stroke:#141a1f;stroke-width:4px;stroke-linejoin:round}
+.qtext{font-size:clamp(19px,2.2vw,23px);line-height:1.3;font-weight:600;margin:0 0 14px}
+.opts{display:grid;gap:10px}
+.opts button{text-align:left;min-height:52px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--p);color:var(--ink);font:inherit;font-size:16px;cursor:pointer;line-height:1.35}
+.opts button:hover:not(:disabled){border-color:#56606c}
+.opts button.ok{background:#1d3a73;border-color:var(--blue)}
+.opts button.no{background:#5a1c1a;border-color:var(--red)}
+.opts button:disabled{cursor:default;color:var(--ink)}
+.expl{margin-top:14px;padding:14px;border-radius:14px;background:var(--p2);font-size:15px}
+.expl b{display:block;font-size:17px;margin-bottom:4px}
+.pill{padding:6px 12px;border-radius:20px;background:var(--p2);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.blink{animation:bl 1s steps(2,start) infinite}
+@keyframes bl{to{visibility:hidden}}
+.sosg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.gm{position:relative;height:18px;border-radius:9px;background:var(--p2);margin:10px 0 6px;overflow:hidden}
+.gm .fl{position:absolute;left:0;top:0;bottom:0;background:var(--blue);border-radius:9px;transition:width .1s}
+.gm .th{position:absolute;top:0;bottom:0;width:3px;background:var(--red)}
+.gval{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:15px}
+.gval b{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clist{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.clist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 8px 8px 12px;border-radius:12px;background:var(--p2)}
+.clist b{display:block;font-size:15px}
+.clist span{font-size:14px;color:var(--mute);white-space:nowrap}
+.cadd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-bottom:12px}
+.ovl{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(5,6,8,.86)}
+.ovl[hidden]{display:none}
+.ovbox{width:min(460px,100%);max-height:100%;overflow:auto;padding:22px;border-radius:20px;background:var(--p);border:1px solid var(--line);text-align:center}
+.ring{position:relative;width:180px;height:180px;margin:10px auto 14px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:10}
+.ring .rb{stroke:var(--p2)}
+.ring .rf{stroke:var(--red);stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;font-weight:800}
+.big{width:100%;min-height:60px;font-size:20px}
+.msg{text-align:left;white-space:pre-wrap;padding:12px;border-radius:12px;background:#0e1114;font-size:15px;margin:10px 0 12px;overflow-wrap:anywhere}
+.ovbox .row{justify-content:center;margin-bottom:12px}
+.foot{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+@media(max-width:1000px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.drive{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"map map" "alert alert" "gauges ctl" "cond ctl"}}
+@media(max-width:600px){.drive{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "alert" "gauges" "ctl" "cond"}}
+@media(max-width:900px){.two,.calc,.fat,.quiz,.sosg{grid-template-columns:minmax(0,1fr)}.calc{grid-template-areas:"top" "in" "res";grid-template-rows:auto}.rtop{position:sticky;top:59px;z-index:4;padding:10px 14px;gap:14px;box-shadow:0 8px 18px rgba(0,0,0,.45)}.rtop .sign{width:64px;border-width:7px;font-size:26px}.rtop .verdict{font-size:20px;margin-bottom:2px}#cSub{font-size:14px;line-height:1.35}.scene{margin:0 auto}}
+@media(max-width:720px){.tabs{position:fixed;left:0;right:0;bottom:0;justify-content:space-around;gap:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));background:#0b0d10;border-top:1px solid var(--line)}.tabs a{flex:1;flex-direction:column;gap:2px;padding:6px 2px;font-size:13px;min-width:0}.tabs a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}main{padding-bottom:96px}}
+@media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:minmax(0,1fr) 7em}.bar .tr{grid-column:1/-1;grid-row:2}.cadd{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.sign.hot,.blink{animation:none}.ring .rf,.gm .fl{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 L37 34 H3Z" fill="#fff" stroke="#e5322d" stroke-width="4" stroke-linejoin="round"/><path d="M16.5 30 V23 Q16.5 17.5 22 17.5 H24" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/><path d="M22.5 14 L26 17.5 L22.5 21" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><b>Safe Road</b><span>Prototip 0.1</span></div>
+  </div>
+  <nav class="tabs" aria-label="Bo'limlar">
+    <a href="#haydash" data-v="haydash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10.5h6M14.5 10.5h6M12 14.5V21"/></svg><span>Haydash</span></a>
+    <a href="#burilish" data-v="burilish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21v-8a6 6 0 0 1 6-6h6"/><path d="M15 4l3 3-3 3"/></svg><span>Burilish</span></a>
+    <a href="#charchoq" data-v="charchoq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Charchoq</span></a>
+    <a href="#organish" data-v="organish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3z"/><path d="M21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/></svg><span>O'rganish</span></a>
+    <a href="#sos" data-v="sos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M7.5 12h9"/></svg><span>SOS</span></a>
+  </nav>
+</header>
+
+<main>
+<section class="view" id="v-haydash">
+  <div class="vh">
+    <h1>Haydash</h1>
+    <div class="seg" role="group" aria-label="Rejim"><button type="button" data-m="sim" class="on">Demo marshrut</button><button type="button" data-m="gps">Haqiqiy GPS</button></div>
+  </div>
+  <div class="drive" id="drive">
+    <div class="fig map" id="mapFig"><svg id="map" role="img" aria-label="Marshrut xaritasi"></svg><div class="maptag" id="mapTag">Demo marshrut</div><button type="button" class="btn recenter" id="recenter" hidden>Markazga qaytish</button></div>
+      <div class="alert" id="alert" aria-live="polite"><b id="alT">Tayyor</b><span id="alS">Simulyatsiya boshlanmoqda.</span></div>
+      <div class="gauges">
+        <div><div class="spd"><b id="spd">0</b><small>km/soat</small></div><small class="note" style="display:block;margin-top:6px">Joriy tezlik</small></div>
+        <div class="signw"><div class="sign" id="sign">–</div><small id="signL">Tavsiya etilgan</small></div>
+      </div>
+      <div class="ctl simOnly">
+        <div class="lr"><label for="tgt">Haydovchi tanlagan tezlik</label><b id="tgtV">70 km/soat</b></div>
+        <input type="range" id="tgt" min="0" max="130" step="5" value="70">
+        <div class="row">
+          <button type="button" class="btn pri" id="play">Pauza</button>
+          <button type="button" class="btn" id="simx" title="Simulyatsiya tezligi">×2</button>
+          <button type="button" class="btn" id="reset">Qayta boshlash</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="follow"> Haydovchi ogohlantirishga amal qilsin</label>
+        <p class="note" style="margin:2px 0 0">Xaritadagi belgilarda shu transport va yo'l holati uchun tavsiya etilgan tezlik ko'rsatilgan: qizil burilish juda xavfli, sariq esa xavfli.</p>
+      </div>
+      <div class="ctl gpsOnly">
+        <div class="row"><button type="button" class="btn pri" id="markHaz">Shu joyni xavfli deb belgilash</button><button type="button" class="btn" id="clearHaz">Belgilarni tozalash</button></div>
+        <p class="note" id="gpsInfo" style="margin:0">Belgilangan xavfli joylar: 0</p>
+        <p class="note" style="margin:0">Telefonni ushlagichga mahkamlang, ekran o'chmaydi. Safarni tugatish uchun «Demo marshrut»ga qayting: natija jurnalga yoziladi. Burilish radiusi GPS izi bo'yicha taxminiy aniqlanadi.</p>
+      </div>
+      <div class="cond">
+        <div><label for="veh">Transport</label><select id="veh"></select></div>
+        <div><label for="road">Yo'l holati</label><select id="road"></select></div>
+      </div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="two">
+    <div class="card"><h2>Safar jurnali</h2><ol class="log" id="log"></ol></div>
+    <div class="card">
+      <h2>Xavf haqida xabar berish</h2>
+      <form class="rep" id="rep">
+        <div class="chips" id="repType"></div>
+        <label for="repTxt">Izoh</label>
+        <textarea id="repTxt" rows="2" maxlength="300" placeholder="Masalan: o'ng bo'lakda katta chuqur"></textarea>
+        <label for="repImg">Rasm (ixtiyoriy)</label>
+        <input type="file" id="repImg" accept="image/*" capture="environment">
+        <div><button class="btn pri" type="submit">Saqlash</button></div>
+      </form>
+      <ul class="replist" id="repList"></ul>
+      <p class="note">Hozircha xabarlar shu qurilmada saqlanadi. Server (Django) ulangach, tegishli xizmatga yuboriladi.</p>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-burilish" hidden>
+  <div class="vh"><h1>Burilishda xavfsiz tezlik</h1></div>
+  <div class="calc">
+    <div class="rtop"><div class="sign" id="cSign">–</div><div><p class="verdict" id="cVer"></p><p id="cSub" style="margin:0"></p></div></div>
+    <div class="card cin">
+      <div class="fg">
+        <div class="full"><label for="cVeh">Transport turi</label><select id="cVeh"></select></div>
+        <div><label for="cB">G'ildirak izi B, m</label><input type="number" id="cB" step="0.01" min="0.8" max="3"></div>
+        <div><label for="cH">Og'irlik markazi h, m</label><input type="number" id="cH" step="0.01" min="0.3" max="2.5"></div>
+        <div class="full"><label for="cRoad">Yo'l qoplamasi</label><select id="cRoad"></select></div>
+        <div><label for="cMu">Ilashish koeffitsienti μ</label><input type="number" id="cMu" step="0.01" min="0.05" max="1.2"></div>
+        <div><label for="cRes">Xavfsizlik zaxirasi</label><select id="cRes"><option value="10">10%</option><option value="20" selected>20%</option><option value="30">30%</option></select></div>
+        <div class="full"><label for="cR">Burilish radiusi R, m</label><div class="rr"><input type="range" id="cR" min="10" max="500" step="5"><input type="number" id="cRn" min="5" max="2000" step="1" aria-label="Radius, m"></div></div>
+        <div class="full"><label for="cBk">Yo'lning ko'ndalang qiyaligi (viraj), %</label><div class="rr"><input type="range" id="cBk" min="0" max="12" step="0.5"><input type="number" id="cBkn" min="0" max="20" step="0.5" aria-label="Qiyalik, %"></div></div>
+        <div class="full"><label for="cV">Sizning tezligingiz, km/soat</label><div class="rr"><input type="range" id="cV" min="0" max="160" step="1"><input type="number" id="cVn" min="0" max="250" step="1" aria-label="Tezlik, km/soat"></div></div>
+      </div>
+      <p class="note">B va h tipik qiymatlar, μ esa tipik oraliqning o'rtasi. Aniq transport uchun o'z qiymatlaringizni kiriting.</p>
+    </div>
+    <div class="res">
+      <div class="bars" id="cBars"></div>
+      <div class="fig rear" id="rearFig"><svg id="rear" role="img" aria-label="Orqadan ko'rinish: kuchlar sxemasi"></svg></div>
+      <p class="rearcap" id="rearCap"></p>
+    </div>
+  </div>
+  <div class="card formula" id="cForm"></div>
+</section>
+
+<section class="view" id="v-charchoq" hidden>
+  <div class="vh"><h1>Charchoqni tekshirish</h1></div>
+  <div class="fat">
+    <div class="card">
+      <h2>Reaksiya testi</h2>
+      <p>Maydon sariq bo'lishi bilan imkon qadar tez bosing. 5 ta urinish.</p>
+      <button type="button" class="rtpad" id="rt">Boshlash uchun bosing</button>
+      <div class="rtres" id="rtRes"></div>
+    </div>
+    <div class="card">
+      <div class="vbox" id="fatV"></div>
+      <h2>Hozir o'zingizni qanday his qilyapsiz?</h2>
+      <div class="kss" id="kss"></div>
+      <p class="note" id="kssL">1 — juda hushyor, 9 — juda uyquchan (Karolinska uyquchanlik shkalasi)</p>
+      <h2 style="margin-top:18px">Oldingi natijalar</h2>
+      <div class="hist" id="hist"></div>
+    </div>
+  </div>
+  <p class="note">Chegaralar taxminiy: sensorli ekranda hushyor odamning oddiy reaksiyasi odatda 250–350 ms. Kamera orqali ko'z yumilishini kuzatish telefon ilovasida (Flutter) qo'shiladi, chunki bu oyna kamerani bloklaydi.</p>
+</section>
+
+<section class="view" id="v-organish" hidden>
+  <div class="vh"><h1>Vaziyatli kazuslar</h1><span class="pill" id="qProg">1 / 10</span></div>
+  <div class="quiz">
+    <svg class="scene" id="scene" viewBox="0 0 300 300" role="img" aria-label="Yo'l vaziyati"></svg>
+    <div>
+      <p class="qtext" id="qText"></p>
+      <div class="opts" id="opts"></div>
+      <div class="expl" id="expl" hidden></div>
+      <div class="row" style="margin-top:14px"><button type="button" class="btn pri" id="qNext" disabled>Keyingi</button><span id="qScore" class="note" style="margin:0"></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-sos" hidden>
+  <div class="vh"><h1>Avariyada SOS</h1></div>
+  <div class="sosg">
+    <div class="card">
+      <h2>Zarbani kuzatish</h2>
+      <div class="gm"><div class="fl" id="gFl" style="width:12.5%"></div><div class="th" id="gTh"></div></div>
+      <div class="gval"><b id="gVal">1,0 g</b><span id="gSt">Kuzatuv o'chiq</span></div>
+      <div class="row" style="margin-top:12px"><button type="button" class="btn pri" id="mon">Kuzatuvni yoqish</button><button type="button" class="btn" id="crash">Zarbani sinash</button></div>
+      <div style="margin-top:12px;display:grid;gap:4px"><label for="gThr">Sezgirlik chegarasi</label><select id="gThr"><option value="3">3 g, sezgir</option><option value="4" selected>4 g, tavsiya</option><option value="6">6 g, faqat kuchli zarba</option></select></div>
+      <p class="note">Telefon keskin zarbani sezsa, 20 soniya ortga sanaydi. "Men yaxshiman" bosilmasa, joylashuvingiz bilan favqulodda xabar tayyorlanadi.</p>
+    </div>
+    <div class="card">
+      <h2>Favqulodda kontaktlar</h2>
+      <ul class="clist" id="cList"></ul>
+      <form class="cadd" id="cAdd"><input type="text" id="cName" placeholder="Ism" aria-label="Ism" maxlength="40" required><input type="tel" id="cTel" placeholder="+998 90 123 45 67" aria-label="Telefon" maxlength="20" required><button class="btn" type="submit">Qo'shish</button></form>
+      <div class="row"><a class="btn red" href="tel:103">Tez yordam: 103</a><a class="btn" href="tel:102">IIV: 102</a></div>
+    </div>
+  </div>
+</section>
+<p class="foot">Prototip: demo marshrut, xavfli zonalar va "namuna" deb belgilangan yozuvlar shartli. Claude oynasida GPS va harakat sensori bloklangan. Sahifa telefonda HTTPS manzildan ochilganda «Haqiqiy GPS» rejimi joylashuv, tezlik, OpenStreetMap xaritasi va zarba sensori bilan ishlaydi. Xarita: &copy; OpenStreetMap ishtirokchilari.</p>
+</main>
+
+<div class="ovl" id="ovl" hidden role="dialog" aria-modal="true" aria-labelledby="ovT">
+  <div class="ovbox">
+    <div id="ovCount">
+      <h2 id="ovT">Zarba aniqlandi</h2>
+      <p id="ovWhy" class="note" style="margin:0"></p>
+      <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="rb"/><circle cx="60" cy="60" r="52" class="rf" id="rf"/></svg><b id="ovN">20</b></div>
+      <p>Hammasi joyidami? Bekor qilinmasa, favqulodda xabar tayyorlanadi.</p>
+      <button type="button" class="btn pri big" id="ovOk">Men yaxshiman</button>
+    </div>
+    <div id="ovMsg" hidden>
+      <h2>Favqulodda xabar tayyor</h2>
+      <p class="note" style="margin:0">Brauzer xabarni o'zi yubora olmaydi. Quyidagi tugmalar telefoningizdagi qo'ng'iroq yoki SMS ilovasini ochadi.</p>
+      <div class="msg" id="msgTxt"></div>
+      <div class="row" id="msgBtns"></div>
+      <button type="button" class="btn" id="ovClose">Yopish</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=(x,d=0)=>Number(x).toFixed(d).replace(".",",");
+const pad=n=>String(n).padStart(2,"0");
+const mmss=t=>{t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(h?h+":"+pad(m):m)+":"+pad(s)};
+const hhmm=d=>pad(d.getHours())+":"+pad(d.getMinutes());
+const LS={get(k,d){try{const v=localStorage.getItem("sr_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sr_"+k,JSON.stringify(v))}catch(e){}}};
+const G=9.81,RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const VEH={car:{n:"Yengil (Nexia, Cobalt)",B:1.40,h:0.55},mini:{n:"Mikroavtobus (Damas)",B:1.26,h:0.78},truck:{n:"Yuk (Isuzu NPR, yuklangan)",B:1.66,h:1.25},bus:{n:"Shahar avtobusi",B:2.02,h:1.15}};
+const ROAD={dry:{n:"Quruq asfalt",mu:0.70},wet:{n:"Ho'l asfalt",mu:0.45},snow:{n:"Qor bosgan",mu:0.25},ice:{n:"Muz",mu:0.10}};
+const vlim=(R,k,b)=>{const t=Math.tan(b),den=1-k*t;if(den<=0)return Infinity;const v2=G*R*(k+t)/den;return v2>0?Math.sqrt(v2):0};
+const advise=vl=>Math.max(5,Math.floor(vl*0.8/5)*5);
+const opts=(o,sel)=>Object.entries(o).map(([k,v])=>`<option value="${k}"${k===sel?" selected":""}>${v.n}</option>`).join("");
+
+let AC=null;
+const audio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(e){AC=null}};
+document.addEventListener("pointerdown",audio);
+const beep=(f,dur,n)=>{if(!AC||AC.state!=="running")return;try{for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+i*(dur+0.08);o.type="square";o.frequency.value=f;g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.15,t0+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);o.connect(g).connect(AC.destination);o.start(t0);o.stop(t0+dur+0.02)}}catch(e){}};
+const vib=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+
+/* ---------- demo route ---------- */
+const SEG=[{L:260},{R:150,a:70,s:1},{L:220},{R:40,a:90,s:-1},{L:300},{R:90,a:110,s:1},{L:180},{R:28,a:75,s:-1},{L:260},{R:300,a:35,s:1},{L:200}];
+const PTS=[],CUR=[];
+{let x=0,y=0,h=-Math.PI/2,d=0;PTS.push({x,y,h,d});
+ SEG.forEach(g=>{const L=g.L||g.R*g.a*Math.PI/180,n=Math.max(2,Math.round(L/2)),dd=L/n;g.d0=d;
+  if(g.R)CUR.push({R:g.R,s:g.s,d0:d,d1:d+L});
+  for(let k=0;k<n;k++){if(g.R)h+=g.s*dd/g.R/2;x+=Math.cos(h)*dd;y+=Math.sin(h)*dd;if(g.R)h+=g.s*dd/g.R/2;d+=dd;PTS.push({x,y,h,d})}});}
+{const a=PTS[0],z=PTS[PTS.length-1],ang=Math.atan2(z.y-a.y,z.x-a.x),c=Math.cos(-ang),s=Math.sin(-ang);PTS.forEach(p=>{const x=p.x*c-p.y*s,y=p.x*s+p.y*c;p.x=x;p.y=y;p.h-=ang})}
+const TOTAL=PTS[PTS.length-1].d;
+const ZN=[{seg:4,o0:90,o1:210,lim:40,n:"Maktab yonida piyodalar o'tish joyi"},{seg:8,o0:110,o1:210,lim:50,n:"Avariya o'chog'i: chorraha"}].map(z=>({...z,d0:SEG[z.seg].d0+z.o0,d1:SEG[z.seg].d0+z.o1}));
+const BB=PTS.reduce((b,p)=>({x0:Math.min(b.x0,p.x),x1:Math.max(b.x1,p.x),y0:Math.min(b.y0,p.y),y1:Math.max(b.y1,p.y)}),{x0:1e9,x1:-1e9,y0:1e9,y1:-1e9});
+const at=d=>{let lo=0,hi=PTS.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(PTS[m].d<=d)lo=m;else hi=m}const a=PTS[lo],b=PTS[hi],t=b.d>a.d?Math.min(1,Math.max(0,(d-a.d)/(b.d-a.d))):0;return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,h:a.h+(b.h-a.h)*t}};
+const routeTag=`Demo marshrut, ${fmt(TOTAL/1000,2)} km`;
+
+const S={mode:"sim",run:!RM,wasRun:!RM,d:150,v:70/3.6,tgt:70,x:2,follow:false,veh:LS.get("veh","car"),road:LS.get("road","wet"),score:100,dist:0,time:0,warns:0,dang:0,log:[],cf:{},zf:{},pf:{},lastBeep:0,lastStat:0};
+if(!VEH[S.veh])S.veh="car";
+if(!ROAD[S.road])S.road="wet";
+const calcCurves=()=>{const v=VEH[S.veh],mu=ROAD[S.road].mu,k=v.B/(2*v.h);CUR.forEach(c=>{c.vs=vlim(c.R,mu,0)*3.6;c.vr=vlim(c.R,k,0)*3.6;c.vl=Math.min(c.vs,c.vr);c.vsafe=advise(c.vl);c.why=c.vs<=c.vr?"s":"r"})};
+
+/* ---------- map ---------- */
+const map=$("#map"),mapFig=$("#mapFig");let MT=null,carEl=null;
+const curCol=c=>c.vsafe<45?"var(--red)":c.vsafe<75?"var(--amb)":"#cfd5db";
+function drawMap(){
+ const W=mapFig.clientWidth,H=mapFig.clientHeight;if(!W||!H)return;
+ if(S.mode==="gps"){if(GP.lmap&&lwrap&&lwrap.style.display!=="none"){GP.lmap.invalidateSize();return}drawTrace(W,H);return}
+ const follow=W<600,bw=BB.x1-BB.x0,bh=BB.y1-BB.y0;let sc,ox,oy;
+ if(follow){sc=W/480;ox=0;oy=0}else{const m=62;sc=Math.min((W-2*m)/bw,(H-2*m)/bh);ox=(W-bw*sc)/2-BB.x0*sc;oy=(H-bh*sc)/2-BB.y0*sc}
+ MT={sc,ox,oy,follow,W,H};
+ const P=p=>(p.x*sc+ox).toFixed(1)+" "+(p.y*sc+oy).toFixed(1),line=a=>"M"+a.map(P).join("L"),all=line(PTS),rw=follow?16:Math.max(12,Math.min(20,W/50));
+ let s=`<path d="${all}" fill="none" stroke="#07090b" stroke-opacity=".55" stroke-width="${rw+8}" stroke-linecap="round" stroke-linejoin="round"/><path d="${all}" fill="none" stroke="var(--road)" stroke-width="${rw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ CUR.forEach(c=>{s+=`<path d="${line(PTS.filter(p=>p.d>=c.d0-1&&p.d<=c.d1+1))}" fill="none" stroke="${curCol(c)}" stroke-opacity=".5" stroke-width="${rw}"/>`});
+ ZN.forEach(z=>{s+=`<path d="${line(PTS.filter(p=>p.d>=z.d0&&p.d<=z.d1))}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${rw-4}" stroke-dasharray="2 3"/>`});
+ s+=`<path d="${all}" fill="none" stroke="var(--mark)" stroke-opacity=".75" stroke-width="1.5" stroke-dasharray="7 7"/>`;
+ ZN.forEach(z=>{const p=at((z.d0+z.d1)/2),off=rw/2+22,X=p.x*sc+ox+Math.cos(p.h-Math.PI/2)*off,Y=p.y*sc+oy+Math.sin(p.h-Math.PI/2)*off;s+=`<g transform="translate(${X.toFixed(1)} ${Y.toFixed(1)})"><path d="M0 -14 L13 9 H-13Z" fill="#fff" stroke="var(--red)" stroke-width="3.5" stroke-linejoin="round"/><text y="6" text-anchor="middle" font-size="14" font-weight="800" fill="#111">!</text></g>`});
+ const nar=false,cr=follow?16:18;
+ CUR.forEach((c,i)=>{const p=at((c.d0+c.d1)/2),nx=-c.s*Math.cos(p.h+Math.PI/2),ny=-c.s*Math.sin(p.h+Math.PI/2),off=rw/2+cr+8,X=p.x*sc+ox+nx*off,Y=p.y*sc+oy+ny*off,below=ny>-0.3;
+  s+=`<g class="lab" id="lab${i}" transform="translate(${X.toFixed(1)} ${Y.toFixed(1)})"><circle r="${cr}" fill="#fff" stroke="var(--red)" stroke-width="${nar?3.5:4.5}"/><text y="${nar?4.5:5.5}" text-anchor="middle" font-size="${nar?13:15}" font-weight="800" fill="#111">${c.vsafe}</text>${nar?"":`<text y="${below?cr+18:-cr-8}" text-anchor="middle" font-size="13" fill="#cfd5db" stroke="#18201a" stroke-width="4" paint-order="stroke">R ${c.R} m</text>`}</g>`});
+ s+=`<g id="car"><circle r="15" fill="var(--amb)" fill-opacity=".22"/><path d="M0 -12 L8 9 L0 4.5 L-8 9Z" fill="var(--amb)" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></g>`;
+ map.innerHTML=`<g id="mg">${s}</g>`;carEl=$("#car");mgEl=$("#mg");placeCar();
+}
+let mgEl=null;
+function placeCar(){if(!MT||!carEl)return;const p=at(S.d),X=p.x*MT.sc+MT.ox,Y=p.y*MT.sc+MT.oy;carEl.setAttribute("transform",`translate(${X.toFixed(1)} ${Y.toFixed(1)}) rotate(${(p.h*180/Math.PI+90).toFixed(1)})`);if(MT.follow&&mgEl)mgEl.setAttribute("transform",`translate(${(MT.W*0.38-X).toFixed(1)} ${(MT.H*0.52-Y).toFixed(1)})`)}
+const roMap=new ResizeObserver(()=>drawMap());roMap.observe(mapFig);
+
+/* ---------- drive logic ---------- */
+const alertEl=$("#alert"),alT=$("#alT"),alS=$("#alS"),signEl=$("#sign"),signL=$("#signL"),spdEl=$("#spd");
+let lastA="";
+function setAlert(l,t,s){const k=l+"|"+t+"|"+s;if(k===lastA)return;lastA=k;alertEl.className="alert"+(l==="ok"?"":" "+l);alT.textContent=t;alS.textContent=s}
+function addLog(k,txt){S.log.unshift({t:mmss(S.time),k,txt});if(S.log.length>14)S.log.length=14;renderLog()}
+function renderLog(){$("#log").innerHTML=S.log.length?S.log.map(e=>`<li><time>${e.t}</time><span class="dot ${e.k}"></span><span>${esc(e.txt)}</span></li>`).join(""):`<li class="empty">Hozircha hodisa yo'q. Tezlikni oshirib ko'ring.</li>`}
+function renderStats(){
+ const sc=S.score,g=sc>=85?"a'lo":sc>=65?"yaxshi":sc>=40?"xavfli":"juda xavfli",avg=S.time>1?S.dist/S.time*3.6:0;
+ $("#stats").innerHTML=[["Haydash bahosi",`${sc}<i>${g}</i>`],["Masofa",`${fmt(S.dist/1000,2)} km`],["Safar vaqti",mmss(S.time)],["O'rtacha tezlik",`${fmt(avg)} km/soat`],["Ogohlantirishlar",S.warns],["Xavfli holatlar",S.dang]].map(([a,b])=>`<div class="stat"><small>${a}</small><b>${b}</b></div>`).join("");
+}
+function look(){
+ const vk=S.v*3.6,d=S.d,r={lvl:"ok",t:"",s:"",sign:null,signL:"",adv:null,beep:0,ci:-1};
+ const cur=CUR.find(c=>d>=c.d0&&d<c.d1);
+ if(cur){const i=CUR.indexOf(cur);r.ci=i;r.sign=cur.vsafe;r.signL=`Burilish R=${cur.R} m`;r.adv=cur.vsafe;
+  if(vk>cur.vl){r.lvl="bad";r.t=cur.why==="s"?"Sirpanish xavfi!":"Ag'darilish xavfi!";r.s=`Tezlik ${fmt(vk)} km/soat, bu burilish uchun chegara ${fmt(cur.vl)} km/soat.`;r.beep=2;
+   if(S.cf[i]!=="bad"){S.cf[i]="bad";S.dang++;S.score=Math.max(0,S.score-15);addLog("bad",`${r.t} R=${cur.R} m burilishga ${fmt(vk)} km/soatda kirildi`)}}
+  else if(vk>cur.vsafe+3){r.lvl="warn";r.t="Burilishda tezlik yuqori";r.s=`Tavsiya ${cur.vsafe} km/soat, chegara ${fmt(cur.vl)} km/soat.`;r.beep=1;
+   if(!S.cf[i]){S.cf[i]="warn";S.score=Math.max(0,S.score-5);addLog("warn",`R=${cur.R} m burilishda ${fmt(vk)} km/soat (tavsiya ${cur.vsafe})`)}}
+  else{r.t=`Burilishdasiz: R=${cur.R} m`;r.s=`Tezlik me'yorda. Xavfsiz tezlik ${cur.vsafe} km/soat.`;if(!S.cf[i])S.cf[i]="ok"}
+ }else{
+  let nx=CUR.find(c=>c.d0>d),dist;if(nx)dist=nx.d0-d;else{nx=CUR[0];dist=TOTAL-d+nx.d0}
+  const i=CUR.indexOf(nx),vs=nx.vsafe/3.6,need=S.v*1+Math.max(0,S.v**2-vs**2)/(2*3);r.ci=i;
+  if(dist<=need+60)r.adv=nx.vsafe;
+  r.sign=nx.vsafe;r.signL=`Oldinda R=${nx.R} m`;
+  if(S.v>vs+0.8&&dist<=need+40){r.lvl=dist<=need?"bad":"warn";r.t=`Tezlikni ${nx.vsafe} km/soatgacha pasaytiring`;r.s=`${fmt(dist)} m dan keyin burilish, R=${nx.R} m (${ROAD[S.road].n.toLowerCase()}).`;r.beep=r.lvl==="bad"?2:1;
+   if(!S.pf[i]){S.pf[i]=1;S.warns++;addLog("warn",`Ogohlantirish: R=${nx.R} m burilish oldidan ${fmt(vk)} → ${nx.vsafe} km/soat`)}}
+  else{r.t=`Oldinda burilish: ${fmt(dist)} m`;r.s=`R=${nx.R} m, xavfsiz tezlik ${nx.vsafe} km/soat.`}
+ }
+ const z=ZN.find(q=>d>=q.d0&&d<q.d1),zn=ZN.find(q=>q.d0>d&&q.d0-d<250);
+ if(z){const i=ZN.indexOf(z);if(r.sign==null||z.lim<r.sign){r.sign=z.lim;r.signL=z.n}r.adv=r.adv==null?z.lim:Math.min(r.adv,z.lim);
+  if(vk>z.lim+3){if(r.lvl==="ok"){r.lvl="warn";r.t=z.n;r.s=`Cheklov ${z.lim} km/soat, sizda ${fmt(vk)} km/soat.`;r.beep=1}
+   if(!S.zf[i]){S.zf[i]=1;S.score=Math.max(0,S.score-5);addLog("warn",`${z.n}: ${fmt(vk)} km/soat (cheklov ${z.lim})`)}}
+  else if(r.lvl==="ok"){r.t=z.n;r.s=`Cheklov ${z.lim} km/soat. Ehtiyot bo'ling.`}
+ }else if(zn){const dz=zn.d0-d,vz=zn.lim/3.6;if(dz<=S.v+Math.max(0,S.v**2-vz**2)/6+60)r.adv=r.adv==null?zn.lim:Math.min(r.adv,zn.lim);if(r.lvl==="ok")r.s+=` ${fmt(dz)} m dan keyin: ${zn.n.toLowerCase()} (${zn.lim} km/soat).`}
+ return r;
+}
+function render(r){
+ const vk=S.v*3.6;spdEl.textContent=fmt(vk);
+ signEl.textContent=r.sign==null?"–":r.sign;signL.textContent=r.signL||"Tavsiya etilgan";
+ signEl.classList.toggle("hot",!RM&&r.sign!=null&&vk>r.sign+3);
+ setAlert(r.lvl,r.t,r.s);
+ const now=performance.now();
+ if(r.beep&&now-S.lastBeep>2500){S.lastBeep=now;if(r.beep>1){beep(1250,0.12,2);vib([160,80,160])}else{beep(880,0.14,1);vib(140)}}
+ placeCar();
+ $$(".lab").forEach((e,i)=>e.classList.toggle("on",i===r.ci));
+ if(now-S.lastStat>300){S.lastStat=now;renderStats()}
+}
+function step(dt){
+ let r=look(),tgt=S.tgt/3.6;
+ if(S.follow&&r.adv!=null)tgt=Math.min(tgt,r.adv/3.6);
+ S.v=S.v<tgt?Math.min(tgt,S.v+2.5*dt):Math.max(tgt,S.v-5*dt);
+ S.d+=S.v*dt;S.dist+=S.v*dt;S.time+=dt;
+ if(S.d>=TOTAL){S.d-=TOTAL;S.cf={};S.zf={};S.pf={};addLog("ok","Marshrut qaytadan boshlandi")}
+ render(look());
+}
+let last=0;
+function loop(t){
+ if(!S.run||S.mode!=="sim"){last=0;return}
+ if($("#v-haydash").hidden){last=0;requestAnimationFrame(loop);return}
+ const dt=last?Math.min(0.1,(t-last)/1000):0;last=t;step(dt*S.x);requestAnimationFrame(loop);
+}
+const go=()=>{last=0;requestAnimationFrame(loop)};
+
+$("#veh").innerHTML=opts(VEH,S.veh);$("#road").innerHTML=opts(ROAD,S.road);
+$("#veh").onchange=e=>{S.veh=e.target.value;LS.set("veh",S.veh);calcCurves();drawMap();if(S.mode==="sim")render(look())};
+$("#road").onchange=e=>{S.road=e.target.value;LS.set("road",S.road);calcCurves();drawMap();if(S.mode==="sim")render(look())};
+const tgtEl=$("#tgt");tgtEl.oninput=()=>{S.tgt=+tgtEl.value;$("#tgtV").textContent=S.tgt+" km/soat"};
+$("#play").onclick=()=>{S.run=!S.run;$("#play").textContent=S.run?"Pauza":"Davom etish";if(S.run)go()};
+$("#simx").onclick=()=>{S.x=S.x===1?2:S.x===2?4:1;$("#simx").textContent="×"+S.x};
+$("#reset").onclick=()=>{Object.assign(S,{d:0,v:0,score:100,dist:0,time:0,warns:0,dang:0,log:[],cf:{},zf:{},pf:{}});renderLog();renderStats();render(look())};
+$("#follow").onchange=e=>{S.follow=e.target.checked};
+$$(".seg button").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+function setMode(m){
+ if(m===S.mode)return;S.mode=m;$$(".seg button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));$("#drive").classList.toggle("gps",m==="gps");
+ if(m==="gps"){S.wasRun=S.run;S.run=false;gpsStart()}
+ else{gpsStop();S.run=S.wasRun;$("#play").textContent=S.run?"Pauza":"Davom etish";lastA="";render(look());if(S.run)go()}
+ drawMap();
+}
+
+/* ---------- real GPS ---------- */
+const GP={w:null,tr:[],o:null,last:null,v:0,acc:null,haz:LS.get("haz",[]),t0:0,cool:{},hd:{},lmap:null,lline:null,lcar:null,lhaz:null,follow:true,wake:null};
+let leafState="none",lwrap=null;
+function gpsInfo(){$("#gpsInfo").textContent=`Belgilangan xavfli joylar: ${GP.haz.length}${GP.acc!=null?`. GPS aniqligi ±${fmt(GP.acc)} m`:""}`}
+async function keepAwake(on){try{if(on){if(!GP.wake&&navigator.wakeLock)GP.wake=await navigator.wakeLock.request("screen")}else if(GP.wake){await GP.wake.release();GP.wake=null}}catch(e){GP.wake=null}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.mode==="gps"&&GP.w!=null){GP.wake=null;keepAwake(true)}});
+function gpsStart(){
+ Object.assign(S,{score:100,dist:0,time:0,warns:0,dang:0,log:[]});Object.assign(GP,{cool:{},hd:{},tr:[],o:null,last:null,v:0,acc:null,pr:null,trv:0,ev:-1,er:null,follow:true});
+ renderLog();renderStats();
+ setAlert("ok","GPS ulanmoqda","Joylashuvga ruxsat bering. Ochiq joyda signal tezroq topiladi.");
+ spdEl.textContent="0";signEl.textContent="–";signEl.classList.remove("hot");signL.textContent="Burilish aniqlanmagan";
+ $("#mapTag").textContent="GPS izi";GP.t0=Date.now();gpsInfo();
+ if(!navigator.geolocation){gpsFail();return}
+ try{GP.w=navigator.geolocation.watchPosition(onPos,gpsFail,{enableHighAccuracy:true,maximumAge:0,timeout:30000})}catch(e){gpsFail()}
+ keepAwake(true);
+ if(!monOn)startMotion();
+}
+function gpsStop(){
+ const had=GP.w!=null&&GP.last;
+ try{if(GP.w!=null)navigator.geolocation.clearWatch(GP.w)}catch(e){}
+ GP.w=null;keepAwake(false);hideLeaflet();
+ if(had)addLog("ok",`GPS safari yakunlandi: ${fmt(S.dist/1000,2)} km, baho ${S.score}`);
+ $("#mapTag").textContent=routeTag;
+}
+function gpsFail(e){
+ if(S.mode!=="gps")return;
+ const code=e&&e.code;
+ const msg=code===1?"Joylashuvga ruxsat berilmadi yoki bu oynada bloklangan. Brauzer sozlamalarida ruxsat bering yoki ilovani HTTPS manzildan oching."
+  :code===3?"Signal topilmadi. Ochiq joyga chiqing va telefonda GPS yoqilganini tekshiring."
+  :"Joylashuv aniqlanmadi. Telefonda GPS yoqilganini tekshiring.";
+ setAlert("warn","GPS ishlamayapti",msg);
+}
+const toXY=(la,lo)=>({x:(lo-GP.o.lo)*111320*Math.cos(GP.o.la*Math.PI/180),y:-(la-GP.o.la)*110540});
+function onPos(p){
+ if(S.mode!=="gps")return;
+ const c=p.coords,la=c.latitude,lo=c.longitude,t=p.timestamp||Date.now();GP.acc=c.accuracy;
+ if(!GP.o)GP.o={la,lo};
+ const q=toXY(la,lo);let v=c.speed;
+ if((v==null||isNaN(v))&&GP.last){const dd=Math.hypot(q.x-GP.last.x,q.y-GP.last.y),dt=(t-GP.last.t)/1000;v=dt>0?dd/dt:0}
+ v=Math.max(0,v||0);
+ const good=c.accuracy==null||c.accuracy<=35,lastTr=GP.tr[GP.tr.length-1];
+ if(GP.last&&good&&v>1)S.dist+=Math.hypot(q.x-GP.last.x,q.y-GP.last.y);
+ const pt={x:q.x,y:q.y,t,la,lo};
+ if(good&&v>1&&(!lastTr||Math.hypot(q.x-lastTr.x,q.y-lastTr.y)>=3)){GP.tr.push(pt);GP.trv++;if(GP.tr.length>800)GP.tr.shift()}
+ GP.last=pt;GP.v=v;S.time=(Date.now()-GP.t0)/1000;
+ gpsEval();gpsInfo();renderStats();
+ if(showLeaflet())updLeaflet();else drawMap();
+}
+function estR(){
+ /* Oxirgi ~40 m yo'ldagi uch nuqta (boshi, o'rtasi, oxiri) orqali o'tuvchi aylana radiusi.
+    GPS shovqini yolg'on ogohlantirish bermasligi uchun burilish ketma-ket ikki o'lchovda
+    bir tomonga bo'lsagina tasdiqlanadi va ikkalasidan kattarog'i (yumshoqrog'i) olinadi. */
+ if(GP.trv===GP.ev)return GP.er; /* yangi nuqta qo'shilmagan bo'lsa, oldingi natija */
+ GP.ev=GP.trv;
+ const raw=rawR(),prev=GP.pr;GP.pr=raw;
+ GP.er=(!raw||!prev||raw.sign!==prev.sign)?null:Math.max(raw.r,prev.r);
+ return GP.er;
+}
+function rawR(){
+ const T=GP.tr;if(T.length<3)return null;
+ const cum=[0];let i=T.length-1,s=0;
+ while(i>0&&s<40){s+=Math.hypot(T[i].x-T[i-1].x,T[i].y-T[i-1].y);i--;cum.push(s)}
+ if(s<25)return null;
+ const n=T.length-1,a=T[i],b=T[n];let k=0;while(k<cum.length-1&&cum[k]<s/2)k++;
+ const m=T[n-k];if(m===a||m===b)return null;
+ const ab=Math.hypot(a.x-b.x,a.y-b.y),am=Math.hypot(a.x-m.x,a.y-m.y),mb=Math.hypot(m.x-b.x,m.y-b.y);
+ const cross=(m.x-a.x)*(b.y-a.y)-(b.x-a.x)*(m.y-a.y);
+ if(Math.abs(cross)<1e-6)return null;
+ const r=ab*am*mb/(2*Math.abs(cross));
+ return r>400?null:{r,sign:cross>0};
+}
+function gpsRec(key,k,txt,pen){const now=Date.now();if(GP.cool[key]&&now<GP.cool[key])return;GP.cool[key]=now+30000;if(k==="bad"){S.dang++;S.score=Math.max(0,S.score-15)}else{S.warns++;S.score=Math.max(0,S.score-pen)}addLog(k,txt)}
+function gpsEval(){
+ const vk=GP.v*3.6,R=(GP.v>1&&(GP.acc==null||GP.acc<=20))?estR():null,vh=VEH[S.veh],mu=ROAD[S.road].mu;spdEl.textContent=fmt(vk);
+ let l="ok",t="GPS ishlayapti",s="To'g'ri yo'l, burilish aniqlanmadi.",sg=null,sl="Burilish aniqlanmagan";
+ if(R){const vS=vlim(R,mu,0)*3.6,vR=vlim(R,vh.B/(2*vh.h),0)*3.6,vl=Math.min(vS,vR),vs=advise(vl);sg=vs;sl=`Burilish R≈${fmt(R)} m`;
+  if(vk>vl){l="bad";t=vR<vS?"Ag'darilish xavfi!":"Sirpanish xavfi!";s=`Burilish R≈${fmt(R)} m, chegara ${fmt(vl)} km/soat. Darhol sekinlang.`;gpsRec("curve-bad","bad",`${t} R≈${fmt(R)} m, ${fmt(vk)} km/soat`,15)}
+  else if(vk>vs+3){l="warn";t=`Tezlikni ${vs} km/soatgacha pasaytiring`;s=`Burilish radiusi taxminan ${fmt(R)} m (${ROAD[S.road].n.toLowerCase()}).`;gpsRec("curve-warn","warn",`R≈${fmt(R)} m burilishda ${fmt(vk)} km/soat (tavsiya ${vs})`,5)}
+  else{t=`Burilish: R≈${fmt(R)} m`;s=`Xavfsiz tezlik ${vs} km/soat.`}}
+ let near=null;
+ GP.haz.forEach((h,i)=>{const q=toXY(h.la,h.lo),d=Math.hypot(q.x-GP.last.x,q.y-GP.last.y),prev=GP.hd[i];GP.hd[i]=d;if(d<250&&(!near||d<near.d))near={i,d,app:prev!=null&&d<prev-1}});
+ if(near){
+  if(near.app&&vk>10){if(l==="ok"){l="warn";t="Oldinda xavfli joy";s=`Siz belgilagan joygacha ${fmt(near.d)} m. Sekinlang.`}gpsRec("haz"+near.i,"warn",`Belgilangan xavfli joyga yaqinlashildi, ${fmt(vk)} km/soat`,0)}
+  else if(l==="ok")s=`Belgilangan xavfli joy ${fmt(near.d)} m uzoqlikda.`;
+ }
+ if(GP.acc!=null&&GP.acc>20&&l==="ok")s=`GPS aniqligi past (±${fmt(GP.acc)} m): burilishlar hozircha aniqlanmaydi.`;
+ if(S.time>7200&&l==="ok")s+=" 2 soatdan beri yo'ldasiz: 15 daqiqa dam oling.";
+ setAlert(l,t,s);signEl.textContent=sg==null?"–":sg;signL.textContent=sl;signEl.classList.toggle("hot",!RM&&sg!=null&&vk>sg+3);
+ const now=performance.now();if(l!=="ok"&&now-S.lastBeep>2500){S.lastBeep=now;beep(l==="bad"?1250:880,0.14,l==="bad"?2:1);vib(l==="bad"?[160,80,160]:150)}
+}
+$("#markHaz").onclick=()=>{if(!GP.last){setAlert("warn","Joylashuv hali aniqlanmadi","GPS ishlamaguncha joyni belgilab bo'lmaydi.");return}GP.haz.push({la:GP.last.la,lo:GP.last.lo,t:Date.now()});GP.hd[GP.haz.length-1]=0;LS.set("haz",GP.haz);gpsInfo();addLog("warn","Joriy joy xavfli deb belgilandi");if(GP.lmap)updLeaflet();else drawMap()};
+$("#clearHaz").onclick=()=>{GP.haz=[];GP.hd={};LS.set("haz",GP.haz);gpsInfo();if(GP.lmap)updLeaflet();else drawMap()};
+/* Haqiqiy xarita (OpenStreetMap): faqat GPS ishlaganda, ya'ni sahifa HTTPS saytda ochilganda yuklanadi */
+function loadLeaflet(){
+ if(leafState!=="none")return;leafState="loading";
+ const l=document.createElement("link");l.rel="stylesheet";l.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css";document.head.appendChild(l);
+ const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js";
+ sc.onload=()=>{leafState=window.L?"ready":"failed";if(S.mode==="gps"&&GP.last&&showLeaflet())updLeaflet()};
+ sc.onerror=()=>{leafState="failed"};document.head.appendChild(sc);
+}
+function showLeaflet(){
+ if(leafState==="none"){loadLeaflet();return false}
+ if(leafState!=="ready"||!GP.last)return false;
+ try{
+  if(!GP.lmap){
+   lwrap=document.createElement("div");lwrap.id="lmap";mapFig.insertBefore(lwrap,mapFig.firstChild);
+   GP.lmap=L.map(lwrap,{zoomControl:false}).setView([GP.last.la,GP.last.lo],17);
+   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"}).addTo(GP.lmap);
+   GP.lline=L.polyline([],{color:"#ffb81c",weight:6,opacity:.9}).addTo(GP.lmap);
+   GP.lhaz=L.layerGroup().addTo(GP.lmap);
+   GP.lcar=L.circleMarker([GP.last.la,GP.last.lo],{radius:10,color:"#111",weight:3,fillColor:"#ffb81c",fillOpacity:1}).addTo(GP.lmap);
+   GP.lmap.on("dragstart",()=>{GP.follow=false;$("#recenter").hidden=false});
+  }
+  lwrap.style.display="block";map.style.display="none";return true;
+ }catch(err){leafState="failed";return false}
+}
+function hideLeaflet(){if(lwrap)lwrap.style.display="none";map.style.display="";$("#recenter").hidden=true}
+function updLeaflet(){
+ if(!GP.lmap||!GP.last)return;
+ try{
+  const ll=[GP.last.la,GP.last.lo];GP.lcar.setLatLng(ll);GP.lline.setLatLngs(GP.tr.map(p=>[p.la,p.lo]));
+  GP.lhaz.clearLayers();GP.haz.forEach(h=>L.circle([h.la,h.lo],{radius:30,color:"#e5322d",weight:2,fillColor:"#e5322d",fillOpacity:.3}).addTo(GP.lhaz));
+  if(GP.follow)GP.lmap.setView(ll,GP.lmap.getZoom(),{animate:false});
+ }catch(err){leafState="failed";hideLeaflet();drawMap()}
+}
+$("#recenter").onclick=()=>{GP.follow=true;$("#recenter").hidden=true;updLeaflet()};
+function drawTrace(W,H){
+ carEl=null;const T=GP.tr;
+ if(!GP.last){map.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#a3acb6" font-size="15">GPS ma'lumoti kutilmoqda</text>`;return}
+ const P=T.length?T:[GP.last],xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),span=Math.max(120,x1-x0,y1-y0),cx=(x0+x1)/2,cy=(y0+y1)/2,sc=Math.min(W,H)*0.8/span;
+ const X=p=>((p.x-cx)*sc+W/2).toFixed(1),Y=p=>((p.y-cy)*sc+H/2).toFixed(1);
+ let s="";
+ if(T.length>1){const d="M"+T.map(p=>X(p)+" "+Y(p)).join("L");s+=`<path d="${d}" fill="none" stroke="var(--road)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--mark)" stroke-width="1.5" stroke-dasharray="6 6"/>`}
+ GP.haz.forEach(h=>{const q=toXY(h.la,h.lo);s+=`<circle cx="${X(q)}" cy="${Y(q)}" r="9" fill="var(--red)" stroke="#fff" stroke-width="2"/>`});
+ s+=`<circle cx="${X(GP.last)}" cy="${Y(GP.last)}" r="9" fill="var(--amb)" stroke="#111" stroke-width="2"/>`;
+ map.innerHTML=s;
+}
+
+/* ---------- hazard reports ---------- */
+const RT=["Chuqur","Svetofor ishlamayapti","Belgi yo'q yoki shikastlangan","Yoritilmagan joy","Boshqa"];
+let repT=RT[0];
+const reps=LS.get("reps",[{id:1,ty:"Chuqur",tx:"O'ng bo'lakda chuqur, kechasi ko'rinmaydi",loc:"Demo marshrut, 0,62 km",tm:"namuna"},{id:2,ty:"Svetofor ishlamayapti",tx:"Sariq chiroq yonmayapti",loc:"Demo marshrut, 1,51 km",tm:"namuna"}]);
+const imgs={};
+function renderChips(){$("#repType").innerHTML=RT.map(t=>`<button type="button" class="${t===repT?"on":""}" data-t="${esc(t)}">${esc(t)}</button>`).join("")}
+$("#repType").onclick=e=>{const b=e.target.closest("button");if(!b)return;repT=b.dataset.t;renderChips()};
+const warnIco=`<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#a3acb6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg>`;
+function renderReps(){$("#repList").innerHTML=reps.map(r=>`<li>${imgs[r.id]?`<img src="${imgs[r.id]}" alt="">`:`<div class="ph">${warnIco}</div>`}<div><b>${esc(r.ty)}</b><span>${esc(r.tx||"Izohsiz")}</span><span>${esc(r.loc)}, ${esc(r.tm)}</span><span class="tag">Yuborishga tayyor</span></div></li>`).join("")}
+$("#rep").onsubmit=e=>{
+ e.preventDefault();const f=$("#repImg").files[0],id=Date.now();
+ const loc=S.mode==="gps"&&GP.last?`${GP.last.la.toFixed(5)}, ${GP.last.lo.toFixed(5)}`:`Demo marshrut, ${fmt(S.d/1000,2)} km`;
+ reps.unshift({id,ty:repT,tx:$("#repTxt").value.trim().slice(0,300),loc,tm:hhmm(new Date())});
+ if(f){try{imgs[id]=URL.createObjectURL(f)}catch(err){}}
+ if(reps.length>20)reps.length=20;LS.set("reps",reps);$("#repTxt").value="";$("#repImg").value="";renderReps();
+};
+
+/* ---------- curve calculator ---------- */
+const C={veh:"car",road:"wet",B:1.40,h:0.55,mu:0.45,R:100,bk:0,res:20,v:80};
+const el=id=>document.getElementById(id);
+el("cVeh").innerHTML=opts(VEH,C.veh);el("cRoad").innerHTML=opts(ROAD,C.road);
+function cSync(){el("cB").value=C.B;el("cH").value=C.h;el("cMu").value=C.mu;el("cR").value=Math.min(500,C.R);el("cRn").value=C.R;el("cBk").value=Math.min(12,C.bk);el("cBkn").value=C.bk;el("cV").value=Math.min(160,C.v);el("cVn").value=C.v;el("cRes").value=C.res}
+const num=(e,lo,hi,def)=>{const v=parseFloat(String(e.value).replace(",","."));return isFinite(v)?Math.min(hi,Math.max(lo,v)):def};
+el("cVeh").onchange=e=>{C.veh=e.target.value;C.B=VEH[C.veh].B;C.h=VEH[C.veh].h;cSync();calc()};
+el("cRoad").onchange=e=>{C.road=e.target.value;C.mu=ROAD[C.road].mu;cSync();calc()};
+el("cRes").onchange=e=>{C.res=+e.target.value;calc()};
+[["cB","B",0.8,3],["cH","h",0.3,2.5],["cMu","mu",0.05,1.2]].forEach(([id,k,lo,hi])=>el(id).addEventListener("input",()=>{C[k]=num(el(id),lo,hi,C[k]);calc()}));
+[["cR","cRn","R",5,2000],["cBk","cBkn","bk",0,20],["cV","cVn","v",0,250]].forEach(([a,b,k,lo,hi])=>{
+ el(a).addEventListener("input",()=>{C[k]=+el(a).value;el(b).value=C[k];calc()});
+ el(b).addEventListener("input",()=>{C[k]=num(el(b),lo,hi,C[k]);el(a).value=Math.min(+el(a).max,C[k]);calc()});
+});
+let CR=null;
+function calc(){
+ const b=Math.atan(C.bk/100),tb=Math.tan(b),k=C.B/(2*C.h),vs=vlim(C.R,C.mu,b),vr=vlim(C.R,k,b),vl=Math.min(vs,vr),vlk=vl*3.6,rec=isFinite(vlk)?Math.max(0,Math.floor(vlk*(1-C.res/100)/5)*5):null;
+ CR={b,tb,k,vs,vr,vl,rec};
+ el("cSign").textContent=rec==null?"–":rec;
+ const v=C.v,first=vr<vs?"r":"s";let cls,txt;
+ if(v>vlk){cls="bad";txt=first==="s"?`${fmt(v)} km/soatda sirpanib ketadi`:`${fmt(v)} km/soatda ag'dariladi`}
+ else if(rec!=null&&v>rec){cls="warn";txt=`${fmt(v)} km/soat: chegaraga yaqin`}
+ else{cls="ok";txt=`${fmt(v)} km/soat: xavfsiz`}
+ el("cVer").className="verdict "+cls;el("cVer").textContent=txt;
+ el("cSub").textContent=(first==="r"?`Bu transport avval ag'dariladi: B/2h = ${fmt(k,2)} < μ = ${fmt(C.mu,2)}.`:`Avval sirpanadi: μ = ${fmt(C.mu,2)} < B/2h = ${fmt(k,2)}.`)+` Tavsiya etilgan tezlik chegaradan ${C.res}% past.`;
+ const fin=[vs,vr].filter(isFinite).map(x=>Math.min(x*3.6,250)),mx=Math.max(160,v*1.15,...fin.map(x=>x*1.08));
+ const row=(n,val,col)=>{const ok=isFinite(val),w=ok?Math.min(100,val/mx*100):100;return `<div class="bar"><span>${n}</span><div class="tr"><div class="fl" style="width:${w.toFixed(1)}%;background:${col};opacity:${ok?1:.35}"></div><div class="vk" style="left:calc(${Math.min(100,v/mx*100).toFixed(1)}% - 1px)"></div></div><b>${ok?fmt(val)+" km/soat":"cheklanmagan"}</b></div>`};
+ el("cBars").innerHTML=row("Sirpanish chegarasi",vs*3.6,"#8db4ff")+row("Ag'darilish chegarasi",vr*3.6,"var(--red)")+row("Tavsiya etilgan",rec==null?Infinity:rec,"var(--amb)")+`<p class="note" style="margin:0">Oq chiziq: siz kiritgan tezlik (${fmt(v)} km/soat).</p>`;
+ const vm=v/3.6,br=vm*vm/(2*C.mu*G),f1=x=>fmt(x,1),f2=x=>fmt(x,2),f3=x=>fmt(x,3);
+ el("cForm").innerHTML=`<h2>Hisob-kitob</h2>
+ <p>Sirpanish chegarasi: <code>v = √(g·R·(μ + tgβ) / (1 − μ·tgβ))</code> = √(9,81·${fmt(C.R)}·(${f2(C.mu)} + ${f3(tb)}) / (1 − ${f2(C.mu)}·${f3(tb)})) = ${isFinite(vs)?`<b>${f1(vs)} m/s = ${f1(vs*3.6)} km/soat</b>`:"<b>cheklanmagan</b> (maxraj ≤ 0)"}</p>
+ <p>Ag'darilish chegarasi: <code>v = √(g·R·(B/2h + tgβ) / (1 − B/2h·tgβ))</code>, bunda B/2h = ${f2(C.B)} / (2·${f2(C.h)}) = ${f2(k)}, natija ${isFinite(vr)?`<b>${f1(vr)} m/s = ${f1(vr*3.6)} km/soat</b>`:"<b>cheklanmagan</b> (maxraj ≤ 0)"}</p>
+ <p>Tavsiya: ${f2(1-C.res/100)} · ${isFinite(vlk)?f1(vlk):"∞"} km/soat, 5 ga pastga yaxlitlangan = <b>${rec==null?"cheklanmagan":rec+" km/soat"}</b></p>
+ <p>To'xtash yo'li ${fmt(v)} km/soatda (reaksiya 1 s, tekis yo'l): <code>S = v·t + v²/(2μg)</code> = ${f1(vm)} + ${f1(br)} = <b>${fmt(vm+br)} m</b></p>
+ <p class="note">β — yo'lning ko'ndalang qiyalik burchagi, tgβ = qiyalik % / 100. Model qattiq jism uchun: shina deformatsiyasi va osmaning og'ishi hisobga olinmagan, shuning uchun zaxira qo'shiladi.</p>`;
+ drawRear();
+}
+const rear=el("rear"),rearFig=el("rearFig");
+function drawRear(){
+ const W=rearFig.clientWidth,H=rearFig.clientHeight;if(!W||!H||!CR)return;
+ const b=CR.b,vm=C.v/3.6,ac=vm*vm/C.R,ax=ac*Math.cos(b)-G*Math.sin(b),ay=G*Math.cos(b)+ac*Math.sin(b),ratio=ax/ay;
+ const xh=C.h*ratio,roll=xh>C.B/2,skid=Math.abs(ratio)>C.mu;
+ const bodyH=Math.min(2.6*C.h,3.2),sc=Math.min(W*0.32/C.B,H*0.6/bodyH),cx=W*0.42,cy=H*0.78,deg=-b*180/Math.PI;
+ const hw=C.B/2*sc,tw=Math.max(8,0.22*sc),th=Math.max(14,0.62*sc),cgY=cy-C.h*sc,hitX=cx+Math.max(-W,Math.min(W,xh*sc)),col=roll?"#ff6b62":"#ffffff";
+ const mk=(id,c)=>`<marker id="${id}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+ let s=`<defs>${mk("rmA","#ffb81c")}${mk("rmB","#8db4ff")}</defs><text x="14" y="24" font-size="13" fill="#a3acb6">Burilish markazi tomoni</text><text x="${W-14}" y="24" text-anchor="end" font-size="13" fill="#a3acb6">Tashqi tomon</text>`;
+ s+=`<g transform="rotate(${deg.toFixed(2)} ${cx.toFixed(1)} ${cy.toFixed(1)})">
+ <rect x="${cx-W}" y="${cy}" width="${2*W}" height="${H}" fill="#2b3037"/><line x1="${cx-W}" y1="${cy}" x2="${cx+W}" y2="${cy}" stroke="#e8ebee" stroke-width="2"/>
+ <rect x="${cx-hw*1.12}" y="${cy-bodyH*sc}" width="${hw*2.24}" height="${bodyH*sc-0.28*sc}" rx="${0.16*sc}" fill="#3d5f9c"/>
+ <rect x="${cx-hw*0.9}" y="${cy-bodyH*sc+0.12*sc}" width="${hw*1.8}" height="${bodyH*sc*0.3}" rx="${0.07*sc}" fill="#0e1114" fill-opacity=".75"/>
+ <rect x="${cx-hw-tw/2}" y="${cy-th}" width="${tw}" height="${th}" rx="3" fill="#0b0d10"/><rect x="${cx+hw-tw/2}" y="${cy-th}" width="${tw}" height="${th}" rx="3" fill="#0b0d10"/>
+ <line x1="${cx}" y1="${cgY}" x2="${hitX}" y2="${cy}" stroke="${col}" stroke-width="3" stroke-dasharray="7 5"/>
+ <circle cx="${cx+hw}" cy="${cy}" r="5" fill="#ffb81c"/>
+ <circle cx="${cx}" cy="${cgY}" r="9" fill="#fff" stroke="#111" stroke-width="2"/><path d="M${cx} ${cgY-9}A9 9 0 0 1 ${cx+9} ${cgY}H${cx}Z M${cx} ${cgY+9}A9 9 0 0 1 ${cx-9} ${cgY}H${cx}Z" fill="#111"/>
+ <line x1="${cx-hw}" y1="${cy+16}" x2="${cx+hw}" y2="${cy+16}" stroke="#a3acb6" stroke-width="1.5"/><line x1="${cx-hw}" y1="${cy+10}" x2="${cx-hw}" y2="${cy+22}" stroke="#a3acb6" stroke-width="1.5"/><line x1="${cx+hw}" y1="${cy+10}" x2="${cx+hw}" y2="${cy+22}" stroke="#a3acb6" stroke-width="1.5"/>
+ <text x="${cx}" y="${cy+38}" text-anchor="middle" font-size="14" fill="#e8ebee">B = ${fmt(C.B,2)} m</text>
+ <text x="${cx-hw*1.12-10}" y="${cgY+5}" text-anchor="end" font-size="14" fill="#e8ebee">h = ${fmt(C.h,2)} m</text>
+ </g>`;
+ const gx=cx-C.h*sc*Math.sin(b),gy=cy-C.h*sc*Math.cos(b),Lg=Math.min(H*0.24,74),Lf=Math.min(W*0.34,Lg*ac/G);
+ s+=`<line x1="${gx}" y1="${gy}" x2="${gx}" y2="${gy+Lg}" stroke="#8db4ff" stroke-width="3" marker-end="url(#rmB)"/><text x="${gx+10}" y="${gy+Lg-2}" font-size="14" fill="#8db4ff">mg</text>`;
+ if(Lf>4)s+=`<line x1="${gx}" y1="${gy}" x2="${gx+Lf}" y2="${gy}" stroke="#ffb81c" stroke-width="3" marker-end="url(#rmA)"/><text x="${gx+Lf+8}" y="${gy+5}" font-size="14" fill="#ffb81c">mv²/R</text>`;
+ rear.innerHTML=s;
+ el("rearCap").textContent=`${roll?"Natijaviy kuch chizig'i tashqi g'ildirakdan o'tib ketdi: ag'dariladi.":"Natijaviy kuch chizig'i g'ildiraklar orasidan o'tadi: ag'darilmaydi."} Yonlama va normal yuklama nisbati ${fmt(Math.abs(ratio),2)} ${skid?">":"≤"} μ = ${fmt(C.mu,2)}: ${skid?"sirpanadi.":"ilashish yetarli."}`;
+}
+const roRear=new ResizeObserver(()=>drawRear());roRear.observe(rearFig);
+
+/* ---------- fatigue ---------- */
+const RTN=5,DAYS=["Yakshanba","Dushanba","Seshanba","Chorshanba","Payshanba","Juma","Shanba"];
+const KSSL=["Juda ham hushyor","Juda hushyor","Hushyor","Ancha hushyor","Na hushyor, na uyquchan","Uyquchanlikning ayrim belgilari bor","Uyquchan, lekin hushyor turish uchun kuch sarflamayapman","Uyquchan, hushyor turish uchun kuch sarflayapman","Juda uyquchan, uyqu bilan kurashyapman"];
+let rts=[],rtState="idle",rtTimer=null,rtStart=0,kss=null;
+const hist=LS.get("fat",[{t:"Dushanba 08:10 (namuna)",rt:286,k:3},{t:"Dushanba 19:40 (namuna)",rt:412,k:6},{t:"Seshanba 23:05 (namuna)",rt:538,k:8}]);
+const median=a=>{const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:Math.round((s[m-1]+s[m])/2)};
+const lvlRt=ms=>ms<=350?0:ms<=500?1:2,lvlK=k=>k<=5?0:k<=7?1:2,LC=["#8db4ff","#ffb81c","#e5322d"];
+const rtEl=el("rt");
+function rtSet(cls,txt){rtEl.className="rtpad"+(cls?" "+cls:"");rtEl.textContent=txt}
+function rtArm(){rtState="wait";rtSet("","Kuting… sariq bo'lganda bosing");clearTimeout(rtTimer);rtTimer=setTimeout(()=>{rtState="go";rtStart=performance.now();rtSet("go","BOSING!")},1500+Math.random()*2500)}
+function renderRt(){el("rtRes").innerHTML=rts.map((m,i)=>`<span>${i+1}-urinish: ${m} ms</span>`).join("")}
+function rtHit(){
+ if(rtState==="idle"||rtState==="done"){rts=[];renderRt();rtArm();return}
+ if(rtState==="wait"){clearTimeout(rtTimer);rtState="early";rtSet("early","Erta bosdingiz. Qayta urinish uchun bosing");return}
+ if(rtState==="early"){rtArm();return}
+ if(rtState==="go"){rts.push(Math.round(performance.now()-rtStart));renderRt();
+  if(rts.length>=RTN){rtState="done";const md=median(rts);rtSet("",`Median: ${md} ms. Qayta boshlash uchun bosing`);const d=new Date();hist.unshift({t:DAYS[d.getDay()]+" "+hhmm(d),rt:md,k:kss});if(hist.length>8)hist.length=8;LS.set("fat",hist);renderHist();fatVerdict()}
+  else rtArm()}
+}
+rtEl.addEventListener("pointerdown",e=>{e.preventDefault();rtHit()});
+rtEl.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();rtHit()}});
+function renderKss(){el("kss").innerHTML=Array.from({length:9},(_,i)=>`<button type="button" data-k="${i+1}" class="${kss===i+1?"on":""}" aria-label="${i+1}: ${KSSL[i]}">${i+1}</button>`).join("");el("kssL").textContent=kss?`${kss} — ${KSSL[kss-1]}`:"1 — juda hushyor, 9 — juda uyquchan (Karolinska uyquchanlik shkalasi)"}
+el("kss").onclick=e=>{const b=e.target.closest("button");if(!b)return;kss=+b.dataset.k;renderKss();fatVerdict()};
+function fatVerdict(){
+ const md=rts.length>=RTN?median(rts):null,r=Math.max(md==null?-1:lvlRt(md),kss==null?-1:lvlK(kss)),box=el("fatV");
+ if(r<0){box.className="vbox";box.innerHTML="<b>Testdan o'ting</b><span>Reaksiya testi va o'z holatingizga bergan baho asosida xulosa chiqariladi.</span>";return}
+ const T=[["ok","Haydashga tayyorsiz","Har 2 soatda 15 daqiqa dam olishni unutmang."],["warn","Ehtiyot bo'ling","15–20 daqiqa dam oling, keyin testni qayta o'ting."],["bad","Rulga o'tirmang","Uxlab oling yoki boshqa haydovchi bilan almashing."]][r];
+ box.className="vbox "+T[0];box.innerHTML=`<b>${T[1]}</b><span>${T[2]}${md!=null?` Reaksiya: ${md} ms.`:""}${kss!=null?` Holat: ${kss}/9.`:""}</span>`;
+}
+function renderHist(){el("hist").innerHTML=hist.length?hist.map(h=>{const r=Math.max(lvlRt(h.rt),h.k==null?0:lvlK(h.k));return `<div class="hrow"><span>${esc(h.t)}${h.k!=null?`, holat ${esc(h.k)}/9`:""}</span><div class="tr"><div class="fl" style="width:${Math.min(100,h.rt/800*100).toFixed(1)}%;background:${LC[r]}"></div></div><b>${esc(h.rt)} ms</b></div>`}).join(""):`<p class="empty">Hali natija yo'q.</p>`}
+
+/* ---------- quiz ---------- */
+const mkr=(id,c)=>`<marker id="${id}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+const DEFS=`<defs>${mkr("aw","#ffffff")}${mkr("aa","#ffb81c")}${mkr("ab","#4a86f2")}</defs>`;
+const GRS=`<rect width="300" height="300" fill="#1d2a1e"/>`;
+const XR=`${GRS}<rect x="105" width="90" height="300" fill="#3a3f47"/><rect y="105" width="300" height="90" fill="#3a3f47"/><path d="M150 0V105M150 195V300M0 150H105M195 150H300" stroke="#e8ebee" stroke-width="2" stroke-dasharray="10 8"/>`;
+const VR=`${GRS}<rect x="90" width="120" height="300" fill="#3a3f47"/><path d="M95 0V300M205 0V300" stroke="#e8ebee" stroke-width="2"/><path d="M150 0V300" stroke="#e8ebee" stroke-width="2" stroke-dasharray="10 8"/>`;
+const DARK=`<rect width="300" height="300" fill="#151a21"/>`;
+const car=(x,y,r,c,l)=>`<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-12" y="-20" width="24" height="40" rx="6" fill="${c}" stroke="#0b0d10" stroke-width="1.5"/><rect x="-9" y="-13" width="18" height="9" rx="2" fill="#0b0d10" fill-opacity=".6"/></g>${l?`<text x="${x}" y="${y+9}" text-anchor="middle" font-size="15" font-weight="800" fill="#111">${l}</text>`:""}`;
+const arw=(d,c)=>`<path d="${d}" fill="none" stroke="${{w:"#ffffff",a:"#ffb81c",b:"#4a86f2"}[c]}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a${c})"/>`;
+const tl=(x,y,s)=>`<g transform="translate(${x} ${y})"><rect x="-9" y="-24" width="18" height="48" rx="5" fill="#0b0d10" stroke="#59616b"/><circle cy="-13" r="5.5" fill="${s==="r"?"#e5322d":"#3b2020"}"/><circle r="5.5" fill="${s==="y"||s==="yb"?"#ffb81c":"#3b331c"}"${s==="yb"?' class="blink"':""}/><circle cy="13" r="5.5" fill="${s==="g"?"#2fd36b":"#1c3326"}"/></g>`;
+const ped=(x,y)=>`<g transform="translate(${x} ${y})"><circle cy="-11" r="6" fill="#ffd2a1"/><path d="M-7 12V0a7 7 0 0 1 14 0v12z" fill="#4a86f2"/></g>`;
+const amb=(x,y)=>`<g transform="translate(${x} ${y})"><rect x="-14" y="-26" width="28" height="52" rx="6" fill="#f4f6f8" stroke="#0b0d10" stroke-width="1.5"/><rect x="-10" y="-20" width="20" height="9" rx="2" fill="#0b0d10" fill-opacity=".6"/><path d="M0 0v16M-8 8h16" stroke="#e5322d" stroke-width="5"/><circle cx="-7" cy="-5" r="4" fill="#4a86f2" class="blink"/><circle cx="7" cy="-5" r="4" fill="#4a86f2"/></g>`;
+const rain=()=>{let s=7,o="";for(let i=0;i<46;i++){s=s*16807%2147483647;const x=s%300;s=s*16807%2147483647;const y=s%300;o+=`<path d="M${x} ${y}l-5 13" stroke="#9cc0ff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>`}return o};
+const Q=[
+ {t:"Svetofor va belgilar yo'q, yo'llar teng ahamiyatli. Siz A avtomobilidasiz va to'g'riga ketyapsiz. Kim birinchi o'tadi?",o:["A, ya'ni men","B","Chorrahaga kim birinchi yetib kelsa"],a:1,e:"Teng ahamiyatli yo'llar chorrahasida o'ng tomondan yaqinlashayotgan transportga yo'l beriladi. B siz uchun o'ng tomonda, shuning uchun B birinchi o'tadi.",
+  sc:()=>XR+arw("M170 226V70","a")+arw("M226 130H70","w")+car(170,255,0,"#ffb81c","A")+car(256,130,-90,"#e8ebee","B")},
+ {t:"Ikkala yo'nalishga ham yashil chiroq yonib turibdi. Siz (A) chapga burilmoqchisiz, B qarshidan to'g'riga ketmoqda. Kim birinchi o'tadi?",o:["A, chapga burilayotgan","B, to'g'riga ketayotgan","Ikkalasi bir vaqtda"],a:1,e:"Yashil chiroqda chapga burilayotgan yoki qayrilib olayotgan haydovchi qarama-qarshi yo'nalishdan to'g'riga va o'ngga ketayotgan transportga yo'l berishi shart.",
+  sc:()=>XR+tl(214,222,"g")+tl(86,78,"g")+arw("M170 226V172Q170 130 128 130H62","a")+arw("M130 72V232","w")+car(170,255,0,"#ffb81c","A")+car(130,44,180,"#e8ebee","B")},
+ {t:"Svetofor yo'q. Piyoda yo'lni o'tish joyidan kesib o'tmoqda. Siz (A) nima qilasiz?",o:["Tovush signali berib, o'tib ketaman","Tezlikni pasaytirib, kerak bo'lsa to'xtab, piyodaga yo'l beraman","Piyoda menga yo'l berishi kerak"],a:1,e:"Tartibga solinmagan piyodalar o'tish joyida haydovchi yo'lni kesib o'tayotgan piyodaga yo'l berishi shart. Tezlikni oldindan pasaytiring: piyoda ko'pincha to'satdan chiqadi.",
+  sc:()=>VR+[0,1,2,3,4,5].map(i=>`<rect x="${99+i*18}" y="128" width="10" height="40" fill="#e8ebee"/>`).join("")+`<g transform="translate(234 108)"><rect x="-15" y="-15" width="30" height="30" rx="3" fill="#1f5fd0" stroke="#fff" stroke-width="2"/><path d="M0 -10 L10 8 H-10Z" fill="#fff"/></g>`+arw("M168 186H112","b")+ped(184,152)+car(170,255,0,"#ffb81c","A")},
+ {t:"Svetoforda sariq chiroq miltillab turibdi. Bu nimani bildiradi?",o:["Harakat taqiqlanadi, to'xtash shart","Chorraha tartibga solinmagan: ustuvorlik belgilari va qoidalariga amal qilinadi","Bu signal faqat piyodalar uchun"],a:1,e:"Miltillovchi sariq signal harakatga ruxsat beradi va xavf haqida ogohlantiradi. Chorraha tartibga solinmagan hisoblanadi: ustuvorlik belgilari, ular bo'lmasa o'ng tomondagi transportga yo'l berish qoidasi amal qiladi.",
+  sc:()=>XR+tl(214,222,"yb")+tl(86,78,"yb")+tl(214,78,"yb")+tl(86,222,"yb")+car(170,255,0,"#ffb81c","A")},
+ {t:"Siz uchun yashil chiroq yonib turibdi, lekin tartibga soluvchi qo'lini yuqoriga ko'tardi. Nima qilasiz?",o:["Yashil yonib turibdi, davom etaman","Tartibga soluvchiga bo'ysunaman va to'xtayman","Tezlikni oshirib, tezroq o'tib olaman"],a:1,e:"Tartibga soluvchining ishoralari svetofor va yo'l belgilaridan ustun turadi. Qo'lning yuqoriga ko'tarilishi barcha uchun harakat taqiqlanganini bildiradi; faqat xavfsiz to'xtashga ulgurmaganlar harakatni davom ettiradi.",
+  sc:()=>XR+tl(214,222,"g")+`<g transform="translate(150 160)"><ellipse cy="34" rx="18" ry="5" fill="#000" fill-opacity=".35"/><path d="M-6 10v22M6 10v22" stroke="#1b2430" stroke-width="7" stroke-linecap="round"/><path d="M-12 -14 L-19 8" stroke="#c9f24a" stroke-width="7" stroke-linecap="round"/><path d="M12 -16 L16 -50" stroke="#c9f24a" stroke-width="7" stroke-linecap="round"/><path d="M16 -50 L18 -66" stroke="#fff" stroke-width="5" stroke-linecap="round"/><rect x="-12" y="-22" width="24" height="36" rx="7" fill="#c9f24a"/><circle cy="-32" r="9" fill="#ffd2a1"/><path d="M-11 -36h22v-4a11 7 0 0 0-22 0z" fill="#22324d"/></g>`+car(170,262,0,"#ffb81c","A")},
+ {t:"Orqangizdan ko'k chiroqlari miltillagan, maxsus tovush signali yoqilgan tez yordam mashinasi kelmoqda. Siz (A) nima qilasiz?",o:["Tezlikni oshirib, oldinda ketaveraman","Xavfsiz tarzda o'ng bo'lakka o'tib, yo'l beraman","Joyimda keskin to'xtayman"],a:1,e:"Ko'k miltillovchi chiroq va maxsus tovush signali yoqilgan transportga yo'l berish shart. Yo'lni xavfsiz bo'shating: burilish chirog'ini yoqib, o'ng bo'lakka o'ting, keskin tormoz bermang.",
+  sc:()=>VR+car(178,58,0,"#e8ebee","")+car(122,140,0,"#ffb81c","A")+amb(122,250)},
+ {t:"Tezlik 50 dan 100 km/soatga oshsa, tormoz yo'li necha marta uzayadi?",o:["2 marta","4 marta","Deyarli o'zgarmaydi"],a:1,e:"Tormoz yo'li tezlik kvadratiga proporsional: S = v²/(2μg). Quruq asfaltda (μ ≈ 0,7) 50 km/soatda ≈ 14 m, 100 km/soatda ≈ 56 m. Bunga reaksiya vaqtidagi (≈ 1 s) yo'l ham qo'shiladi: yana 14 va 28 m.",
+  sc:()=>DARK+`<text x="20" y="44" font-size="14" fill="#a3acb6">Quruq asfalt, tormoz yo'li</text><text x="20" y="98" font-size="17" font-weight="800" fill="#fff">50 km/soat</text><rect x="20" y="110" width="56" height="16" rx="4" fill="#ffb81c"/><text x="86" y="123" font-size="15" fill="#fff">≈ 14 m</text><text x="20" y="190" font-size="17" font-weight="800" fill="#fff">100 km/soat</text><rect x="20" y="202" width="260" height="16" rx="4" fill="none" stroke="#ffb81c" stroke-width="2" stroke-dasharray="6 5"/><text x="150" y="254" text-anchor="middle" font-size="26" font-weight="800" fill="#ffb81c">?</text>`},
+ {t:"Yomg'ir yog'yapti. Siz radiusi 100 m bo'lgan burilishga 90 km/soat tezlikda yaqinlashyapsiz. Nima bo'ladi?",o:["Xavfsiz o'tadi","Tashqariga sirpanib chiqib ketish xavfi bor","Faqat yuk mashinasi uchun xavfli"],a:1,e:"Ho'l asfaltda μ ≈ 0,45. Sirpanish chegarasi v = √(μ·g·R) = √(0,45·9,81·100) ≈ 21 m/s ≈ 76 km/soat. 90 km/soat bu chegaradan yuqori. «Burilish» bo'limida o'zingiz hisoblab ko'ring.",
+  sc:()=>GRS+`<path d="M140 310V205A95 95 0 0 1 235 110H310" fill="none" stroke="#3a3f47" stroke-width="76"/><path d="M140 310V205A95 95 0 0 1 235 110H310" fill="none" stroke="#e8ebee" stroke-width="2" stroke-dasharray="10 8"/>`+rain()+`<g transform="translate(58 112)"><path d="M0 -30 L30 22 H-30Z" fill="#fff" stroke="#e5322d" stroke-width="7" stroke-linejoin="round"/><path d="M-6 14 V2 Q-6 -8 6 -8" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"/></g><text class="hl" x="235" y="214" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">R = 100 m</text>`+car(159,262,0,"#ffb81c","A")+`<text class="hl" x="188" y="268" font-size="15" font-weight="800" fill="#ffb81c">90 km/soat</text>`},
+ {t:"Ikki transport orqadan ko'rsatilgan. Bir xil burilishda qaysi biri kichikroq tezlikda ag'dariladi?",o:["A, baland va tor","B, past va keng","Farqi yo'q"],a:0,e:"Ag'darilishga turg'unlik B/2h nisbatiga bog'liq: B — g'ildiraklar izi, h — og'irlik markazi balandligi. Baland va tor transportda (masalan, yuklangan mikroavtobusda) bu nisbat kichik, shuning uchun u kichikroq tezlikda ag'dariladi.",
+  sc:()=>DARK+`<rect y="240" width="300" height="60" fill="#2b3037"/><line x1="0" y1="240" x2="300" y2="240" stroke="#e8ebee" stroke-width="2"/><rect x="51" y="92" width="68" height="130" rx="10" fill="#e8ebee"/><rect x="58" y="102" width="54" height="36" rx="4" fill="#0e1114" fill-opacity=".75"/><rect x="49" y="214" width="12" height="26" rx="3" fill="#0b0d10"/><rect x="109" y="214" width="12" height="26" rx="3" fill="#0b0d10"/><rect x="160" y="166" width="110" height="56" rx="10" fill="#4a86f2"/><rect x="170" y="174" width="90" height="22" rx="4" fill="#0e1114" fill-opacity=".75"/><rect x="161" y="214" width="12" height="26" rx="3" fill="#0b0d10"/><rect x="257" y="214" width="12" height="26" rx="3" fill="#0b0d10"/><path d="M55 240L85 160L115 240M167 240L215 204L263 240" fill="none" stroke="#ffb81c" stroke-width="2.5" stroke-dasharray="6 4"/><circle cx="85" cy="160" r="7" fill="#e5322d" stroke="#fff" stroke-width="2"/><circle cx="215" cy="204" r="7" fill="#e5322d" stroke="#fff" stroke-width="2"/><text x="85" y="278" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">A</text><text x="215" y="278" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">B</text>`},
+ {t:"Harakat vaqtida telefonda gaplashish mumkinmi?",o:["Qisqa qo'ng'iroq bo'lsa mumkin","Faqat qo'lsiz (hands-free) qurilma orqali","Tezlik past bo'lsa mumkin"],a:1,e:"Harakat vaqtida qo'lsiz gaplashish qurilmasi bilan jihozlanmagan telefondan foydalanish taqiqlanadi. Ekranga 2 soniya qarash 60 km/soatda ≈ 33 m yo'lni ko'rmasdan bosib o'tish demakdir.",
+  sc:()=>DARK+`<rect x="108" y="70" width="84" height="158" rx="14" fill="#0b0d10" stroke="#59616b" stroke-width="3"/><rect x="116" y="86" width="68" height="118" rx="4" fill="#1d2d4a"/><circle cx="150" cy="215" r="5" fill="#59616b"/><circle cx="150" cy="150" r="104" fill="none" stroke="#e5322d" stroke-width="14"/><path d="M77 77L223 223" stroke="#e5322d" stroke-width="14"/>`}
+];
+let qi=0,qok=0,qans=false;
+function qRender(){
+ const sc=el("scene"),ex=el("expl"),nb=el("qNext");
+ if(qi>=Q.length){
+  el("qProg").textContent="Yakun";
+  sc.innerHTML=DEFS+DARK+`<circle cx="150" cy="140" r="78" fill="#fff" stroke="#e5322d" stroke-width="16"/><text x="150" y="158" text-anchor="middle" font-size="50" font-weight="800" fill="#111">${qok}/${Q.length}</text><text x="150" y="262" text-anchor="middle" font-size="16" fill="#cfd5db">to'g'ri javob</text>`;
+  el("qText").textContent=qok>=9?"A'lo! Qoidalarni yaxshi bilasiz.":qok>=7?"Yaxshi natija. Xato qilgan vaziyatlarni qayta ko'rib chiqing.":"Qoidalarni takrorlash kerak. Kazuslarni qaytadan yeching.";
+  el("opts").innerHTML="";ex.hidden=true;nb.disabled=false;nb.textContent="Qaytadan boshlash";el("qScore").textContent="";return;
+ }
+ const q=Q[qi];qans=false;el("qProg").textContent=`${qi+1} / ${Q.length}`;sc.innerHTML=DEFS+q.sc();el("qText").textContent=q.t;
+ el("opts").innerHTML=q.o.map((o,i)=>`<button type="button" data-i="${i}">${o}</button>`).join("");
+ ex.hidden=true;nb.disabled=true;nb.textContent=qi===Q.length-1?"Natijani ko'rish":"Keyingi";el("qScore").textContent=`To'g'ri javoblar: ${qok}`;
+}
+el("opts").onclick=e=>{
+ const b=e.target.closest("button");if(!b||qans)return;qans=true;const q=Q[qi],i=+b.dataset.i,ok=i===q.a;if(ok)qok++;
+ $$("#opts button").forEach((x,j)=>{x.disabled=true;if(j===q.a)x.classList.add("ok");else if(j===i)x.classList.add("no")});
+ const ex=el("expl");ex.hidden=false;ex.innerHTML=`<b>${ok?"To'g'ri":"Noto'g'ri"}</b>${q.e}`;el("qNext").disabled=false;el("qScore").textContent=`To'g'ri javoblar: ${qok}`;el("qNext").focus({preventScroll:true});
+};
+el("qNext").onclick=()=>{if(qi>=Q.length){qi=0;qok=0}else qi++;qRender()};
+
+/* ---------- SOS ---------- */
+const CT=LS.get("ct",[{n:"Akam (namuna)",tel:"+998 90 555 12 34"},{n:"Uydagilar (namuna)",tel:"+998 93 555 67 89"}]);
+function renderCt(){el("cList").innerHTML=CT.length?CT.map((c,i)=>`<li><div><b>${esc(c.n)}</b><span>${esc(c.tel)}</span></div><button type="button" class="btn" data-del="${i}">O'chirish</button></li>`).join(""):`<li class="empty">Kontakt qo'shing: avariyada ularga xabar tayyorlanadi.</li>`}
+el("cList").onclick=e=>{const b=e.target.closest("[data-del]");if(!b)return;CT.splice(+b.dataset.del,1);LS.set("ct",CT);renderCt()};
+el("cAdd").onsubmit=e=>{e.preventDefault();const n=el("cName").value.trim().slice(0,40),t=el("cTel").value.trim().slice(0,20);if(!n||!/^\+?[\d\s()-]{6,}$/.test(t)){el("cTel").focus();return}CT.push({n,tel:t});LS.set("ct",CT);el("cName").value="";el("cTel").value="";renderCt()};
+let monOn=false,gGot=false,ovOn=false,ovT=null,ovN=20;
+const gThr=()=>+el("gThr").value;
+const thShow=()=>{el("gTh").style.left=(gThr()/8*100)+"%"};
+el("gThr").onchange=thShow;
+function onMotion(e){const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;gGot=true;const g=Math.hypot(a.x,a.y||0,a.z||0)/G;el("gFl").style.width=Math.min(100,g/8*100)+"%";el("gVal").textContent=fmt(g,1)+" g";if(g>=gThr()&&!ovOn)sosStart(`Sensor ${fmt(g,1)} g zarbani qayd etdi.`)}
+async function startMotion(){
+ try{if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==="function"){const p=await DeviceMotionEvent.requestPermission();if(p!=="granted")throw new Error("denied")}}catch(err){el("gSt").textContent="Harakat sensoriga ruxsat berilmadi";return}
+ addEventListener("devicemotion",onMotion);monOn=true;gGot=false;el("mon").textContent="Kuzatuvni o'chirish";el("gSt").textContent="Kuzatilmoqda…";
+ setTimeout(()=>{if(monOn&&!gGot)el("gSt").textContent="Sensor ma'lumoti kelmayapti: bu oynada harakat sensori bloklangan. «Zarbani sinash» bilan ko'ring."},3000);
+}
+el("mon").onclick=()=>{
+ if(monOn){removeEventListener("devicemotion",onMotion);monOn=false;el("mon").textContent="Kuzatuvni yoqish";el("gSt").textContent="Kuzatuv o'chiq";return}
+ startMotion();
+};
+el("crash").onclick=()=>sosStart("Sinov: zarba qo'lda ishga tushirildi.");
+const CIRC=2*Math.PI*52;el("rf").style.strokeDasharray=CIRC.toFixed(1);
+function ovTick(){el("ovN").textContent=ovN;el("rf").style.strokeDashoffset=(CIRC*(1-ovN/20)).toFixed(1);beep(ovN<=5?1250:900,0.1,1);if(ovN%5===0)vib(300)}
+function sosStart(why){ovOn=true;ovN=20;el("ovWhy").textContent=why;el("ovCount").hidden=false;el("ovMsg").hidden=true;el("ovl").hidden=false;ovTick();clearInterval(ovT);ovT=setInterval(()=>{ovN--;ovTick();if(ovN<=0){clearInterval(ovT);sosMsg()}},1000);setTimeout(()=>el("ovOk").focus(),50)}
+function sosMsg(){
+ el("ovCount").hidden=true;el("ovMsg").hidden=false;
+ const loc=GP.last?`https://maps.google.com/?q=${GP.last.la.toFixed(5)},${GP.last.lo.toFixed(5)}`:`aniqlanmadi (demo: marshrutning ${fmt(S.d/1000,2)} km nuqtasi)`;
+ const msg=`SOS! Safe Road ilovasi avariya ehtimolini aniqladi (${hhmm(new Date())}). Haydovchi 20 soniya javob bermadi.\nJoylashuv: ${loc}\nIltimos, darhol bog'laning yoki 103 ga qo'ng'iroq qiling.`;
+ el("msgTxt").textContent=msg;
+ el("msgBtns").innerHTML=`<a class="btn red" href="tel:103">103 ga qo'ng'iroq</a>`+CT.map(c=>`<a class="btn wrap" href="sms:${esc(c.tel.replace(/[^\d+]/g,""))}?body=${encodeURIComponent(msg)}">SMS: ${esc(c.n)}, ${esc(c.tel)}</a>`).join("")+`<button type="button" class="btn" id="cpy">Matnni nusxalash</button>`;
+ addLog("bad","Favqulodda xabar tayyorlandi (avtomatik yuborilmadi)");
+}
+el("msgBtns").onclick=async e=>{const b=e.target.closest("#cpy");if(!b)return;try{await navigator.clipboard.writeText(el("msgTxt").textContent);b.textContent="Nusxalandi"}catch(err){b.textContent="Nusxalab bo'lmadi, matnni qo'lda belgilang"}};
+el("ovOk").onclick=()=>{clearInterval(ovT);el("ovl").hidden=true;ovOn=false;addLog("ok","SOS bekor qilindi: haydovchi javob berdi")};
+el("ovClose").onclick=()=>{el("ovl").hidden=true;ovOn=false};
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||el("ovl").hidden)return;if(!el("ovCount").hidden)el("ovOk").click();else el("ovClose").click()});
+
+/* ---------- routing and start ---------- */
+const VIEWS=["haydash","burilish","charchoq","organish","sos"];
+function route(){const h=location.hash.slice(1),v=VIEWS.includes(h)?h:"haydash";$$(".view").forEach(e=>{e.hidden=e.id!=="v-"+v});$$(".tabs a").forEach(a=>{const on=a.dataset.v===v;a.classList.toggle("on",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")})}
+addEventListener("hashchange",route);
+calcCurves();renderChips();renderReps();renderLog();renderStats();renderCt();thShow();cSync();calc();renderKss();renderHist();fatVerdict();qRender();
+$("#tgtV").textContent=S.tgt+" km/soat";$("#play").textContent=S.run?"Pauza":"Boshlash";$("#mapTag").textContent=routeTag;
+route();drawMap();render(look());
+if(S.run)go();
+}
+</script>
+</body>
+</html>
