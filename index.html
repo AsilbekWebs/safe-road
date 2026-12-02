@@ -405,8 +405,12 @@ const advise=vl=>Math.max(5,Math.floor(vl*0.8/5)*5);
 const opts=(o,sel)=>Object.entries(o).map(([k,v])=>`<option value="${k}"${k===sel?" selected":""}>${v.n}</option>`).join("");
 
 let AC=null;
-const audio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(e){AC=null}};
+const audio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();loadVoice()}catch(e){AC=null}};
 document.addEventListener("pointerdown",audio);
+/* O'zbekcha ovozli ogohlantirishlar (oldindan yozilgan, voice/ papkasida) */
+const VOICE={radar:"voice/radar.mp3",camera:"voice/camera.mp3",radar100:"voice/radar100.mp3",camera100:"voice/camera100.mp3"},VBUF={};let vLoading=false;
+async function loadVoice(){if(vLoading||!AC)return;vLoading=true;for(const[k,u]of Object.entries(VOICE)){try{const r=await fetch(u);if(r.ok)VBUF[k]=await AC.decodeAudioData(await r.arrayBuffer())}catch(e){}}}
+function say(k){try{if(!AC||AC.state!=="running"||!VBUF[k])return false;const src=AC.createBufferSource();src.buffer=VBUF[k];src.connect(AC.destination);src.start();return true}catch(e){return false}}
 const beep=(f,dur,n)=>{if(!AC||AC.state!=="running")return;try{for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+i*(dur+0.08);o.type="square";o.frequency.value=f;g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.15,t0+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);o.connect(g).connect(AC.destination);o.start(t0);o.stop(t0+dur+0.02)}}catch(e){}};
 const vib=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 
@@ -495,7 +499,8 @@ function look(){
   if(S.follow&&dd<=S.v+Math.max(0,S.v**2-(rd.lim/3.6)**2)/6+60)r.adv=r.adv==null?rd.lim:Math.min(r.adv,rd.lim);
   if(vk>rd.lim+3){if(r.lvl==="ok"){r.lvl="warn";r.t=`Oldinda radar: ${fmt(dd)} m`;r.s=`Cheklov ${rd.lim} km/soat (namuna), sizda ${fmt(vk)}.`;r.beep=1}}
   else if(r.lvl==="ok"){r.t=`Oldinda radar: ${fmt(dd)} m`;r.s=`Cheklov ${rd.lim} km/soat (namuna). Tezlik me'yorda.`}
-  if(!S.rf[rd.seg]){S.rf[rd.seg]=1;radBeep(1);addLog(vk>rd.lim+3?"warn":"ok",`Oldinda radar (namuna): ${fmt(dd)} m, ${fmt(vk)} km/soat`)}
+  if(dd<=100+S.v*1.2&&S.rf[rd.seg]===1){S.rf[rd.seg]=2;radAnnounce(true,2)}
+  if(!S.rf[rd.seg]){S.rf[rd.seg]=1;radAnnounce(true,1);addLog(vk>rd.lim+3?"warn":"ok",`Oldinda radar (namuna): ${fmt(dd)} m, ${fmt(vk)} km/soat`)}
  }
  return r;
 }
@@ -631,8 +636,8 @@ function gpsEval(){
  const rc=GP.v>2?radCheck():null;
  if(rc){const kind=rc.p.r?"Radar":"Kamera",far=rc.p.r?500:300;
   if(rc.d<=far){
-   const stage=rc.d<=150?2:1;
-   if(rc.st.stage<stage){rc.st.stage=stage;radBeep(stage);if(stage===1)addLog("warn",`Oldinda ${kind.toLowerCase()}: ${fmt(rc.d)} m, tezlik ${fmt(vk)} km/soat`)}
+   const stage=rc.d<=100+GP.v*1.2?2:1;
+   if(rc.st.stage<stage){rc.st.stage=stage;radAnnounce(rc.p.r,stage);if(stage===1)addLog("warn",`Oldinda ${kind.toLowerCase()}: ${fmt(rc.d)} m, tezlik ${fmt(vk)} km/soat`)}
    if(l==="ok"){t=`Oldinda ${kind.toLowerCase()}: ${fmt(rc.d)} m`;s=`Tezlik ${fmt(vk)} km/soat. Yo'l belgisidagi cheklovga rioya qiling.`}
    radBadge(kind,rc.d,rc.p.r);
   }else radBadge(null);
@@ -722,6 +727,7 @@ function radCheck(){
  for(const k in RADS){const p=RAD[k];if(!p||dist2(L.la,L.lo,p.la,p.lo)>1500)delete RADS[k]}
  return best;
 }
+function radAnnounce(isRadar,stage){const k=(isRadar?"radar":"camera")+(stage>1?"100":"");vib(stage>1?[120,60,120]:120);if(!say(k))radBeep(stage)}
 function radBeep(stage){beep(660,.11,1);setTimeout(()=>beep(990,.13,stage>1?2:1),140);vib(stage>1?[120,60,120]:120)}
 function radBadge(kind,d,isRadar){const b=$("#radBadge");if(!kind){b.hidden=true;return}b.hidden=false;b.classList.toggle("r",!!isRadar);$("#radTxt").textContent=`${kind} ${fmt(d)} m`}
 

@@ -13,6 +13,8 @@ Yo'l harakati qoidalari va avariyalarning oldini olish ilovasi prototipi.
 - **O'rganish.** 10 ta vaziyatli kazus.
 - **SOS.** Zarba sezilsa, 20 soniya ortga sanash va joylashuv bilan favqulodda xabar.
 - **Radar va kameralar.** Harakat yo'nalishida oldinda turgan statsionar radar (500 m dan) va kamera (300 m dan) haqida ogohlantirish, xaritada belgilar.
+  Ovozli ogohlantirish (o'zbekcha): avval "Oldinda radar" / "Oldinda kamera", 100 m qolganda "Yuz metrdan keyin radar" / "Yuz metrdan keyin kamera"
+  (`voice/` papkasidagi yozuvlar; ovoz ishlamasa signal chalinadi).
 
 ## Telefonda haqiqiy GPS
 
