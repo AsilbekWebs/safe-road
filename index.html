@@ -73,6 +73,10 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 #lmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
 .recenter{position:absolute;right:12px;bottom:12px;z-index:500}
 .recenter[hidden]{display:none}
+.radbadge{position:absolute;right:12px;top:12px;z-index:500;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:#fff;color:#111;font-size:16px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.radbadge.r{background:var(--red);color:#fff}
+.radbadge[hidden]{display:none}
+.radbadge b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .lab.on circle{stroke:var(--amb)}
 .alert{min-height:104px;padding:14px 16px;border-radius:14px;background:#1d2d4a;color:var(--ink)}
 .alert b{display:block;font-size:21px;line-height:1.15;font-weight:800}
@@ -234,7 +238,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
     <div class="seg" role="group" aria-label="Rejim"><button type="button" data-m="sim" class="on">Demo marshrut</button><button type="button" data-m="gps">Haqiqiy GPS</button></div>
   </div>
   <div class="drive" id="drive">
-    <div class="fig map" id="mapFig"><svg id="map" role="img" aria-label="Marshrut xaritasi"></svg><div class="maptag" id="mapTag">Demo marshrut</div><button type="button" class="btn recenter" id="recenter" hidden>Markazga qaytish</button></div>
+    <div class="fig map" id="mapFig"><svg id="map" role="img" aria-label="Marshrut xaritasi"></svg><div class="maptag" id="mapTag">Demo marshrut</div><button type="button" class="btn recenter" id="recenter" hidden>Markazga qaytish</button><div class="radbadge" id="radBadge" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="14" height="10" rx="2"/><path d="M16.5 10.5l5-2.5v8l-5-2.5"/><circle cx="9.5" cy="12" r="2.4"/></svg><b id="radTxt"></b></div></div>
       <div class="alert" id="alert" aria-live="polite"><b id="alT">Tayyor</b><span id="alS">Simulyatsiya boshlanmoqda.</span></div>
       <div class="gauges">
         <div><div class="spd"><b id="spd">0</b><small>km/soat</small></div><small class="note" style="display:block;margin-top:6px">Joriy tezlik</small></div>
@@ -254,6 +258,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
       <div class="ctl gpsOnly">
         <div class="row"><button type="button" class="btn pri" id="markHaz">Shu joyni xavfli deb belgilash</button><button type="button" class="btn" id="clearHaz">Belgilarni tozalash</button></div>
         <p class="note" id="gpsInfo" style="margin:0">Belgilangan xavfli joylar: 0</p>
+        <div style="display:grid;gap:4px"><label for="radMode">Radar va kamera ogohlantirishi</label><select id="radMode"><option value="all">Radar va kameralar</option><option value="radar">Faqat radarlar</option><option value="off">O'chiq</option></select></div>
+        <p class="note" id="radInfo" style="margin:0">Radarlar bazasi yuklanmoqda…</p>
         <p class="note" style="margin:0">Telefonni ushlagichga mahkamlang, ekran o'chmaydi. Safarni tugatish uchun «Demo marshrut»ga qayting: natija jurnalga yoziladi. Burilish radiusi GPS izi bo'yicha taxminiy aniqlanadi.</p>
       </div>
       <div class="cond">
@@ -417,8 +423,9 @@ const ZN=[{seg:4,o0:90,o1:210,lim:40,n:"Maktab yonida piyodalar o'tish joyi"},{s
 const BB=PTS.reduce((b,p)=>({x0:Math.min(b.x0,p.x),x1:Math.max(b.x1,p.x),y0:Math.min(b.y0,p.y),y1:Math.max(b.y1,p.y)}),{x0:1e9,x1:-1e9,y0:1e9,y1:-1e9});
 const at=d=>{let lo=0,hi=PTS.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(PTS[m].d<=d)lo=m;else hi=m}const a=PTS[lo],b=PTS[hi],t=b.d>a.d?Math.min(1,Math.max(0,(d-a.d)/(b.d-a.d))):0;return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,h:a.h+(b.h-a.h)*t}};
 const routeTag=`Demo marshrut, ${fmt(TOTAL/1000,2)} km`;
+const RADEMO=[{seg:6,o:110,lim:60},{seg:10,o:130,lim:70}].map(q=>({...q,d:SEG[q.seg].d0+q.o}));
 
-const S={mode:"sim",run:!RM,wasRun:!RM,d:150,v:70/3.6,tgt:70,x:2,follow:false,veh:LS.get("veh","car"),road:LS.get("road","wet"),score:100,dist:0,time:0,warns:0,dang:0,log:[],cf:{},zf:{},pf:{},lastBeep:0,lastStat:0};
+const S={mode:"sim",run:!RM,wasRun:!RM,d:150,v:70/3.6,tgt:70,x:2,follow:false,veh:LS.get("veh","car"),road:LS.get("road","wet"),score:100,dist:0,time:0,warns:0,dang:0,log:[],cf:{},zf:{},pf:{},rf:{},lastBeep:0,lastStat:0};
 if(!VEH[S.veh])S.veh="car";
 if(!ROAD[S.road])S.road="wet";
 const calcCurves=()=>{const v=VEH[S.veh],mu=ROAD[S.road].mu,k=v.B/(2*v.h);CUR.forEach(c=>{c.vs=vlim(c.R,mu,0)*3.6;c.vr=vlim(c.R,k,0)*3.6;c.vl=Math.min(c.vs,c.vr);c.vsafe=advise(c.vl);c.why=c.vs<=c.vr?"s":"r"})};
@@ -441,6 +448,7 @@ function drawMap(){
  const nar=false,cr=follow?16:18;
  CUR.forEach((c,i)=>{const p=at((c.d0+c.d1)/2),nx=-c.s*Math.cos(p.h+Math.PI/2),ny=-c.s*Math.sin(p.h+Math.PI/2),off=rw/2+cr+8,X=p.x*sc+ox+nx*off,Y=p.y*sc+oy+ny*off,below=ny>-0.3;
   s+=`<g class="lab" id="lab${i}" transform="translate(${X.toFixed(1)} ${Y.toFixed(1)})"><circle r="${cr}" fill="#fff" stroke="var(--red)" stroke-width="${nar?3.5:4.5}"/><text y="${nar?4.5:5.5}" text-anchor="middle" font-size="${nar?13:15}" font-weight="800" fill="#111">${c.vsafe}</text>${nar?"":`<text y="${below?cr+18:-cr-8}" text-anchor="middle" font-size="13" fill="#cfd5db" stroke="#18201a" stroke-width="4" paint-order="stroke">R ${c.R} m</text>`}</g>`});
+ RADEMO.forEach(q=>{const p=at(q.d),off=rw/2+16,X=p.x*sc+ox+Math.cos(p.h+Math.PI/2)*off,Y=p.y*sc+oy+Math.sin(p.h+Math.PI/2)*off;s+=`<g transform="translate(${X.toFixed(1)} ${Y.toFixed(1)})"><circle r="12" fill="var(--red)" stroke="#fff" stroke-width="2"/><g transform="translate(-7 -7) scale(.58)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="14" height="10" rx="2"/><path d="M16.5 10.5l5-2.5v8l-5-2.5"/></g></g>`});
  s+=`<g id="car"><circle r="15" fill="var(--amb)" fill-opacity=".22"/><path d="M0 -12 L8 9 L0 4.5 L-8 9Z" fill="var(--amb)" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></g>`;
  map.innerHTML=`<g id="mg">${s}</g>`;carEl=$("#car");mgEl=$("#mg");placeCar();
 }
@@ -482,6 +490,13 @@ function look(){
    if(!S.zf[i]){S.zf[i]=1;S.score=Math.max(0,S.score-5);addLog("warn",`${z.n}: ${fmt(vk)} km/soat (cheklov ${z.lim})`)}}
   else if(r.lvl==="ok"){r.t=z.n;r.s=`Cheklov ${z.lim} km/soat. Ehtiyot bo'ling.`}
  }else if(zn){const dz=zn.d0-d,vz=zn.lim/3.6;if(dz<=S.v+Math.max(0,S.v**2-vz**2)/6+60)r.adv=r.adv==null?zn.lim:Math.min(r.adv,zn.lim);if(r.lvl==="ok")r.s+=` ${fmt(dz)} m dan keyin: ${zn.n.toLowerCase()} (${zn.lim} km/soat).`}
+ const rd=RADEMO.find(q=>q.d>d&&q.d-d<400);
+ if(rd){const dd=rd.d-d;r.rad=dd;
+  if(S.follow&&dd<=S.v+Math.max(0,S.v**2-(rd.lim/3.6)**2)/6+60)r.adv=r.adv==null?rd.lim:Math.min(r.adv,rd.lim);
+  if(vk>rd.lim+3){if(r.lvl==="ok"){r.lvl="warn";r.t=`Oldinda radar: ${fmt(dd)} m`;r.s=`Cheklov ${rd.lim} km/soat (namuna), sizda ${fmt(vk)}.`;r.beep=1}}
+  else if(r.lvl==="ok"){r.t=`Oldinda radar: ${fmt(dd)} m`;r.s=`Cheklov ${rd.lim} km/soat (namuna). Tezlik me'yorda.`}
+  if(!S.rf[rd.seg]){S.rf[rd.seg]=1;radBeep(1);addLog(vk>rd.lim+3?"warn":"ok",`Oldinda radar (namuna): ${fmt(dd)} m, ${fmt(vk)} km/soat`)}
+ }
  return r;
 }
 function render(r){
@@ -493,6 +508,7 @@ function render(r){
  if(r.beep&&now-S.lastBeep>2500){S.lastBeep=now;if(r.beep>1){beep(1250,0.12,2);vib([160,80,160])}else{beep(880,0.14,1);vib(140)}}
  placeCar();
  $$(".lab").forEach((e,i)=>e.classList.toggle("on",i===r.ci));
+ radBadge(r.rad!=null?"Radar":null,r.rad,true);
  if(now-S.lastStat>300){S.lastStat=now;renderStats()}
 }
 function step(dt){
@@ -500,7 +516,7 @@ function step(dt){
  if(S.follow&&r.adv!=null)tgt=Math.min(tgt,r.adv/3.6);
  S.v=S.v<tgt?Math.min(tgt,S.v+2.5*dt):Math.max(tgt,S.v-5*dt);
  S.d+=S.v*dt;S.dist+=S.v*dt;S.time+=dt;
- if(S.d>=TOTAL){S.d-=TOTAL;S.cf={};S.zf={};S.pf={};addLog("ok","Marshrut qaytadan boshlandi")}
+ if(S.d>=TOTAL){S.d-=TOTAL;S.cf={};S.zf={};S.pf={};S.rf={};addLog("ok","Marshrut qaytadan boshlandi")}
  render(look());
 }
 let last=0;
@@ -517,7 +533,7 @@ $("#road").onchange=e=>{S.road=e.target.value;LS.set("road",S.road);calcCurves()
 const tgtEl=$("#tgt");tgtEl.oninput=()=>{S.tgt=+tgtEl.value;$("#tgtV").textContent=S.tgt+" km/soat"};
 $("#play").onclick=()=>{S.run=!S.run;$("#play").textContent=S.run?"Pauza":"Davom etish";if(S.run)go()};
 $("#simx").onclick=()=>{S.x=S.x===1?2:S.x===2?4:1;$("#simx").textContent="×"+S.x};
-$("#reset").onclick=()=>{Object.assign(S,{d:0,v:0,score:100,dist:0,time:0,warns:0,dang:0,log:[],cf:{},zf:{},pf:{}});renderLog();renderStats();render(look())};
+$("#reset").onclick=()=>{Object.assign(S,{d:0,v:0,score:100,dist:0,time:0,warns:0,dang:0,log:[],cf:{},zf:{},pf:{},rf:{}});renderLog();renderStats();render(look())};
 $("#follow").onchange=e=>{S.follow=e.target.checked};
 $$(".seg button").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
 function setMode(m){
@@ -534,11 +550,11 @@ function gpsInfo(){$("#gpsInfo").textContent=`Belgilangan xavfli joylar: ${GP.ha
 async function keepAwake(on){try{if(on){if(!GP.wake&&navigator.wakeLock)GP.wake=await navigator.wakeLock.request("screen")}else if(GP.wake){await GP.wake.release();GP.wake=null}}catch(e){GP.wake=null}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.mode==="gps"&&GP.w!=null){GP.wake=null;keepAwake(true)}});
 function gpsStart(){
- Object.assign(S,{score:100,dist:0,time:0,warns:0,dang:0,log:[]});Object.assign(GP,{cool:{},hd:{},tr:[],o:null,last:null,v:0,acc:null,pr:null,trv:0,ev:-1,er:null,follow:true});
+ Object.assign(S,{score:100,dist:0,time:0,warns:0,dang:0,log:[]});Object.assign(GP,{cool:{},hd:{},tr:[],o:null,last:null,v:0,acc:null,pr:null,trv:0,ev:-1,er:null,follow:true,radAt:null});for(const k in RADS)delete RADS[k];
  renderLog();renderStats();
  setAlert("ok","GPS ulanmoqda","Joylashuvga ruxsat bering. Ochiq joyda signal tezroq topiladi.");
  spdEl.textContent="0";signEl.textContent="–";signEl.classList.remove("hot");signL.textContent="Burilish aniqlanmagan";
- $("#mapTag").textContent="GPS izi";GP.t0=Date.now();gpsInfo();
+ $("#mapTag").textContent="GPS izi";GP.t0=Date.now();gpsInfo();radBadge(null);
  if(!navigator.geolocation){gpsFail();return}
  try{GP.w=navigator.geolocation.watchPosition(onPos,gpsFail,{enableHighAccuracy:true,maximumAge:0,timeout:30000})}catch(e){gpsFail()}
  keepAwake(true);
@@ -612,6 +628,15 @@ function gpsEval(){
   if(near.app&&vk>10){if(l==="ok"){l="warn";t="Oldinda xavfli joy";s=`Siz belgilagan joygacha ${fmt(near.d)} m. Sekinlang.`}gpsRec("haz"+near.i,"warn",`Belgilangan xavfli joyga yaqinlashildi, ${fmt(vk)} km/soat`,0)}
   else if(l==="ok")s=`Belgilangan xavfli joy ${fmt(near.d)} m uzoqlikda.`;
  }
+ const rc=GP.v>2?radCheck():null;
+ if(rc){const kind=rc.p.r?"Radar":"Kamera",far=rc.p.r?500:300;
+  if(rc.d<=far){
+   const stage=rc.d<=150?2:1;
+   if(rc.st.stage<stage){rc.st.stage=stage;radBeep(stage);if(stage===1)addLog("warn",`Oldinda ${kind.toLowerCase()}: ${fmt(rc.d)} m, tezlik ${fmt(vk)} km/soat`)}
+   if(l==="ok"){t=`Oldinda ${kind.toLowerCase()}: ${fmt(rc.d)} m`;s=`Tezlik ${fmt(vk)} km/soat. Yo'l belgisidagi cheklovga rioya qiling.`}
+   radBadge(kind,rc.d,rc.p.r);
+  }else radBadge(null);
+ }else radBadge(null);
  if(GP.acc!=null&&GP.acc>20&&l==="ok")s=`GPS aniqligi past (±${fmt(GP.acc)} m): burilishlar hozircha aniqlanmaydi.`;
  if(S.time>7200&&l==="ok")s+=" 2 soatdan beri yo'ldasiz: 15 daqiqa dam oling.";
  setAlert(l,t,s);signEl.textContent=sg==null?"–":sg;signL.textContent=sl;signEl.classList.toggle("hot",!RM&&sg!=null&&vk>sg+3);
@@ -649,6 +674,10 @@ function updLeaflet(){
  try{
   const ll=[GP.last.la,GP.last.lo];GP.lcar.setLatLng(ll);GP.lline.setLatLngs(GP.tr.map(p=>[p.la,p.lo]));
   GP.lhaz.clearLayers();GP.haz.forEach(h=>L.circle([h.la,h.lo],{radius:30,color:"#e5322d",weight:2,fillColor:"#e5322d",fillOpacity:.3}).addTo(GP.lhaz));
+  if(RAD.length&&(!GP.radAt||dist2(GP.radAt[0],GP.radAt[1],ll[0],ll[1])>300)){
+   GP.radAt=ll;if(!GP.lrad)GP.lrad=L.layerGroup().addTo(GP.lmap);GP.lrad.clearLayers();
+   RAD.forEach(p=>{if(Math.abs(p.la-ll[0])<0.03&&Math.abs(p.lo-ll[1])<0.04)L.circleMarker([p.la,p.lo],{radius:p.r?8:6,color:"#fff",weight:2,fillColor:p.r?"#e5322d":"#4a86f2",fillOpacity:1}).bindTooltip(p.r?"Radar":"Kamera").addTo(GP.lrad)});
+  }
   if(GP.follow)GP.lmap.setView(ll,GP.lmap.getZoom(),{animate:false});
  }catch(err){leafState="failed";hideLeaflet();drawMap()}
 }
@@ -664,6 +693,37 @@ function drawTrace(W,H){
  s+=`<circle cx="${X(GP.last)}" cy="${Y(GP.last)}" r="9" fill="var(--amb)" stroke="#111" stroke-width="2"/>`;
  map.innerHTML=s;
 }
+
+/* ---------- radar va kameralar (IIV ro'yxati, radars.json) ---------- */
+let RAD=[];const RADS={};let radMode=LS.get("radmode","all");
+const dist2=(la1,lo1,la2,lo2)=>Math.hypot((lo2-lo1)*111320*Math.cos(la1*Math.PI/180),(la2-la1)*110540);
+const bearing=(la1,lo1,la2,lo2)=>{const r=Math.PI/180,y=Math.sin((lo2-lo1)*r)*Math.cos(la2*r),x=Math.cos(la1*r)*Math.sin(la2*r)-Math.sin(la1*r)*Math.cos(la2*r)*Math.cos((lo2-lo1)*r);return Math.atan2(y,x)};
+function radInfo(){$("#radInfo").textContent=RAD.length?`Bazada ${RAD.length} ta joy, shundan ${RAD.filter(p=>p.r).length} tasi radar. Manba: IIV ro'yxati (2025-yil yanvar holati).`:"Radarlar bazasi yuklanmadi: sahifani internet orqali oching."}
+fetch("radars.json").then(r=>r.ok?r.json():null).then(j=>{if(!j||typeof j.points!=="string")throw 0;RAD=j.points.split(";").map(x=>{const a=x.split(",");return{la:+a[0],lo:+a[1],r:a[2]==="1"}}).filter(p=>isFinite(p.la)&&isFinite(p.lo));RAD.forEach((p,i)=>{p.i=i});radInfo()}).catch(()=>radInfo());
+$("#radMode").value=["all","radar","off"].includes(radMode)?radMode:"all";
+$("#radMode").onchange=e=>{radMode=e.target.value;LS.set("radmode",radMode);radBadge(null)};
+function gpsHeading(){const T=GP.tr;if(T.length<3)return null;const a=T[T.length-3],b=T[T.length-1];if(Math.hypot(b.x-a.x,b.y-a.y)<8)return null;return bearing(a.la,a.lo,b.la,b.lo)}
+function radCheck(){
+ /* Eng yaqin, harakat yo'nalishida oldinda turgan radar yoki kamera (700 m ichida) */
+ if(radMode==="off"||!RAD.length||!GP.last)return null;
+ const L=GP.last,h=gpsHeading();let best=null;
+ for(const p of RAD){
+  if(radMode==="radar"&&!p.r)continue;
+  if(Math.abs(p.la-L.la)>0.008||Math.abs(p.lo-L.lo)>0.011)continue;
+  const d=dist2(L.la,L.lo,p.la,p.lo);if(d>700)continue;
+  const st=RADS[p.i]||(RADS[p.i]={min:d,stage:0});
+  st.min=Math.min(st.min,d);
+  if(st.min<60&&d>st.min+10)st.stage=9; /* yonidan o'tib ketildi */
+  if(st.stage===9)continue;
+  if(h==null)continue; /* yo'nalish hali noma'lum */
+  {let df=Math.abs(bearing(L.la,L.lo,p.la,p.lo)-h);if(df>Math.PI)df=2*Math.PI-df;if(df>0.61&&d>15)continue}
+  if(!best||d<best.d)best={p,d,st};
+ }
+ for(const k in RADS){const p=RAD[k];if(!p||dist2(L.la,L.lo,p.la,p.lo)>1500)delete RADS[k]}
+ return best;
+}
+function radBeep(stage){beep(660,.11,1);setTimeout(()=>beep(990,.13,stage>1?2:1),140);vib(stage>1?[120,60,120]:120)}
+function radBadge(kind,d,isRadar){const b=$("#radBadge");if(!kind){b.hidden=true;return}b.hidden=false;b.classList.toggle("r",!!isRadar);$("#radTxt").textContent=`${kind} ${fmt(d)} m`}
 
 /* ---------- hazard reports ---------- */
 const RT=["Chuqur","Svetofor ishlamayapti","Belgi yo'q yoki shikastlangan","Yoritilmagan joy","Boshqa"];

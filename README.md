@@ -12,6 +12,7 @@ Yo'l harakati qoidalari va avariyalarning oldini olish ilovasi prototipi.
 - **Charchoq.** Reaksiya testi va Karolinska uyquchanlik shkalasi.
 - **O'rganish.** 10 ta vaziyatli kazus.
 - **SOS.** Zarba sezilsa, 20 soniya ortga sanash va joylashuv bilan favqulodda xabar.
+- **Radar va kameralar.** Harakat yo'nalishida oldinda turgan statsionar radar (500 m dan) va kamera (300 m dan) haqida ogohlantirish, xaritada belgilar.
 
 ## Telefonda haqiqiy GPS
 
@@ -23,5 +24,12 @@ Yo'l harakati qoidalari va avariyalarning oldini olish ilovasi prototipi.
 
 Burilish radiusi GPS izidan aniqlanadi, ya'ni ilova burilishga kirgandan keyin ogohlantiradi.
 Oldindan ogohlantirish uchun xarita ma'lumotlari keyingi bosqichda qo'shiladi.
+
+## Radar va kameralar ma'lumoti
+
+`radars.json` — O'zbekiston Respublikasi IIV e'lon qilgan "2025-yil yanvarigacha ishga tushirilgan onlayn rejimdagi
+statsionar radar va kameralar" ro'yxati (gov.uz/oz/iiv/news/view/34435): 1751 ta yozuv, bir joydagilar birlashtirilgach
+1376 ta nuqta, shundan 231 tasi radar. Ro'yxatdagi ayrim koordinatalarda xato bo'lishi mumkin; yangi o'rnatilgan
+qurilmalar unda yo'q. Mobil radarlar ilovaga kiritilmaydi.
 
 Xarita: © OpenStreetMap ishtirokchilari.
