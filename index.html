@@ -181,6 +181,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .opts button:disabled{cursor:default;color:var(--ink)}
 .expl{margin-top:14px;padding:14px;border-radius:14px;background:var(--p2);font-size:15px}
 .expl b{display:block;font-size:17px;margin-bottom:4px}
+.apkbar{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin:0 0 12px;padding:12px 14px;border-radius:12px;background:#1d2d4a;color:#fff;text-decoration:none;border:1px solid #2f4a7a}.apkbar b{color:#ffb81c}.apkbar span{color:#c9d4e3;font-size:14px}
 .pill{padding:6px 12px;border-radius:20px;background:var(--p2);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .blink{animation:bl 1s steps(2,start) infinite}
 @keyframes bl{to{visibility:hidden}}
@@ -220,7 +221,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 <header class="top">
   <div class="brand">
     <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 L37 34 H3Z" fill="#fff" stroke="#e5322d" stroke-width="4" stroke-linejoin="round"/><path d="M16.5 30 V23 Q16.5 17.5 22 17.5 H24" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/><path d="M22.5 14 L26 17.5 L22.5 21" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <div><b>Safe Road</b><span>Prototip 0.1</span></div>
+    <div><b>Safe Road</b><span>Prototip 0.2</span></div>
   </div>
   <nav class="tabs" aria-label="Bo'limlar">
     <a href="#haydash" data-v="haydash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10.5h6M14.5 10.5h6M12 14.5V21"/></svg><span>Haydash</span></a>
@@ -237,6 +238,9 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
     <h1>Haydash</h1>
     <div class="seg" role="group" aria-label="Rejim"><button type="button" data-m="sim" class="on">Demo marshrut</button><button type="button" data-m="gps">Haqiqiy GPS</button></div>
   </div>
+  <a class="apkbar" href="https://github.com/AsilbekWebs/safe-road/releases/latest/download/safe-road.apk" rel="noopener">
+    <b>Android ilovasi (APK)</b><span>Ekran o'chsa ham ishlaydi, radarni ovoz bilan aytadi. Yuklab olib o'rnating.</span>
+  </a>
   <div class="drive" id="drive">
     <div class="fig map" id="mapFig"><svg id="map" role="img" aria-label="Marshrut xaritasi"></svg><div class="maptag" id="mapTag">Demo marshrut</div><button type="button" class="btn recenter" id="recenter" hidden>Markazga qaytish</button><div class="radbadge" id="radBadge" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="14" height="10" rx="2"/><path d="M16.5 10.5l5-2.5v8l-5-2.5"/><circle cx="9.5" cy="12" r="2.4"/></svg><b id="radTxt"></b></div></div>
       <div class="alert" id="alert" aria-live="polite"><b id="alT">Tayyor</b><span id="alS">Simulyatsiya boshlanmoqda.</span></div>

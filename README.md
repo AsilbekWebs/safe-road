@@ -4,6 +4,24 @@ Yo'l harakati qoidalari va avariyalarning oldini olish ilovasi prototipi.
 
 **Ochish:** https://asilbekwebs.github.io/safe-road/
 
+**Android ilovasi (APK):** https://github.com/AsilbekWebs/safe-road/releases/latest/download/safe-road.apk
+
+## Android ilovasi
+
+Flutter loyihasi `mobile/` papkasida. Har bir o'zgarishdan keyin GitHub Actions (`.github/workflows/android.yml`):
+1. testlarni ishga tushiradi (`mobile/test/`, shu jumladan radar mantig'i);
+2. APK yig'adi va **Releases** bo'limiga joylaydi;
+3. Android emulyatorda soxta GPS bilan Toshkentdagi radar yonidan 50 km/soat tezlikda o'tadi va
+   "Oldinda radar" hamda "Yuz metrdan keyin radar" ovozlari chalinganini tekshiradi
+   (ilova fonda va ekran o'chiq holatda ham).
+
+O'rnatish: APK ni telefonda oching, "Noma'lum manbalardan o'rnatish"ga ruxsat bering.
+Haydash rejimida kuzatuv foreground service sifatida ishlaydi (bildirishnomada "Safe Road ishlayapti"):
+ekran o'chsa yoki navigator ochilsa ham radar aytiladi. Ovoz telefonning media ovozi balandligida chalinadi.
+
+APK sinov kaliti (`mobile/ci/debug.keystore`) bilan imzolangan, shuning uchun yangi versiya eskisi ustidan o'rnatiladi.
+Google Play uchun alohida maxfiy kalit kerak bo'ladi.
+
 ## Imkoniyatlar
 
 - **Haydash.** Demo marshrut yoki **haqiqiy GPS**: tezlik, OpenStreetMap xaritasi, GPS izidan burilish radiusi,
@@ -13,6 +31,7 @@ Yo'l harakati qoidalari va avariyalarning oldini olish ilovasi prototipi.
 - **O'rganish.** 10 ta vaziyatli kazus.
 - **SOS.** Zarba sezilsa, 20 soniya ortga sanash va joylashuv bilan favqulodda xabar.
 - **Radar va kameralar.** Harakat yo'nalishida oldinda turgan statsionar radar (500 m dan) va kamera (300 m dan) haqida ogohlantirish, xaritada belgilar.
+  Harakat chizig'idan yon tomonga 60 m gacha siljigan radar ham aytiladi (ro'yxatdagi koordinatalar aniq emas), yon ko'chalardagisi aytilmaydi.
   Ovozli ogohlantirish (o'zbekcha): avval "Oldinda radar" / "Oldinda kamera", 100 m qolganda "Yuz metrdan keyin radar" / "Yuz metrdan keyin kamera"
   (`voice/` papkasidagi yozuvlar; ovoz ishlamasa signal chalinadi).
 
