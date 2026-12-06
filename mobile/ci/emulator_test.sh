@@ -27,14 +27,25 @@ python3 "$CI/route.py" | while read -r I LON LAT; do
   adb emu geo fix "$LON" "$LAT"
   sleep 1
   case "$I" in
-    30) adb exec-out screencap -p > "$OUT/03_oldinda_radar.png" ;;
-    59) adb exec-out screencap -p > "$OUT/04_yuz_metr.png" ;;
+    33) adb exec-out screencap -p > "$OUT/03_oldinda_radar.png" ;;
+    38) # Ilova fonga o'tadi (boshqa ilova ochilgandek), keyin ekran o'chadi:
+        # 100 m ogohlantirishi shu holatda ham aytilishi kerak (foreground service).
+        adb shell input keyevent KEYCODE_HOME
+        echo "HOME at $(date +%T)" >> "$OUT/events.txt" ;;
+    44) adb shell dumpsys notification --noredact | grep -A3 -i "saferoad" > "$OUT/notification.txt" || true
+        adb exec-out screencap -p > "$OUT/04_fonda.png"
+        adb shell input keyevent KEYCODE_SLEEP
+        echo "SLEEP at $(date +%T)" >> "$OUT/events.txt" ;;
+    75) adb shell input keyevent KEYCODE_WAKEUP
+        adb shell am start -n $PKG/.MainActivity
+        echo "WAKE at $(date +%T)" >> "$OUT/events.txt" ;;
     80) adb exec-out screencap -p > "$OUT/05_otib_ketdi.png" ;;
   esac
 done
 sleep 3
 kill $LOGPID || true
 grep -E " SR |flutter|AndroidRuntime|FATAL|audioplayers|Geolocator" "$OUT/logcat.txt" > "$OUT/sr.txt" || true
+adb shell dumpsys activity services $PKG > "$OUT/services.txt" 2>&1 || true
 grep -c "SR pos" "$OUT/sr.txt" || true
 grep "SR radar\|SR voice" "$OUT/sr.txt" || true
 exit 0
