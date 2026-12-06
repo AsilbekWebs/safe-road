@@ -1,0 +1,31 @@
+name: safe_road
+description: "Safe Road — yo'l harakati qoidalari va avariyalarning oldini olish ilovasi."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  geolocator: ^13.0.1
+  sensors_plus: ^6.0.1
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
+  url_launcher: ^6.3.0
+  image_picker: ^1.1.2
+  flutter_tts: ^4.0.2
+  audioplayers: ^6.1.0
+  wakelock_plus: ^1.2.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/radars.json
+    - assets/voice/

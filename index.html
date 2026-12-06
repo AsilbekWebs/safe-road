@@ -551,11 +551,11 @@ function setMode(m){
 /* ---------- real GPS ---------- */
 const GP={w:null,tr:[],o:null,last:null,v:0,acc:null,haz:LS.get("haz",[]),t0:0,cool:{},hd:{},lmap:null,lline:null,lcar:null,lhaz:null,follow:true,wake:null};
 let leafState="none",lwrap=null;
-function gpsInfo(){$("#gpsInfo").textContent=`Belgilangan xavfli joylar: ${GP.haz.length}${GP.acc!=null?`. GPS aniqligi ±${fmt(GP.acc)} m`:""}`}
+function gpsInfo(){const n=GP.radNear;$("#gpsInfo").textContent=`Belgilangan xavfli joylar: ${GP.haz.length}${GP.acc!=null?`. GPS aniqligi ±${fmt(GP.acc)} m, yo\'nalish ${gpsHeading()==null?"hali aniqlanmagan (yuring)":"aniqlandi"}`:""}${n!=null?`. Eng yaqin radar/kamera: ${n<1000?fmt(n)+" m":fmt(n/1000,1)+" km"}`:""}`}
 async function keepAwake(on){try{if(on){if(!GP.wake&&navigator.wakeLock)GP.wake=await navigator.wakeLock.request("screen")}else if(GP.wake){await GP.wake.release();GP.wake=null}}catch(e){GP.wake=null}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.mode==="gps"&&GP.w!=null){GP.wake=null;keepAwake(true)}});
 function gpsStart(){
- Object.assign(S,{score:100,dist:0,time:0,warns:0,dang:0,log:[]});Object.assign(GP,{cool:{},hd:{},tr:[],o:null,last:null,v:0,acc:null,pr:null,trv:0,ev:-1,er:null,follow:true,radAt:null});for(const k in RADS)delete RADS[k];
+ Object.assign(S,{score:100,dist:0,time:0,warns:0,dang:0,log:[]});Object.assign(GP,{cool:{},hd:{},tr:[],o:null,last:null,v:0,acc:null,pr:null,trv:0,ev:-1,er:null,follow:true,radAt:null,hd2:null,ha:null,radNear:null});for(const k in RADS)delete RADS[k];
  renderLog();renderStats();
  setAlert("ok","GPS ulanmoqda","Joylashuvga ruxsat bering. Ochiq joyda signal tezroq topiladi.");
  spdEl.textContent="0";signEl.textContent="–";signEl.classList.remove("hot");signL.textContent="Burilish aniqlanmagan";
@@ -592,7 +592,7 @@ function onPos(p){
  if(GP.last&&good&&v>1)S.dist+=Math.hypot(q.x-GP.last.x,q.y-GP.last.y);
  const pt={x:q.x,y:q.y,t,la,lo};
  if(good&&v>1&&(!lastTr||Math.hypot(q.x-lastTr.x,q.y-lastTr.y)>=3)){GP.tr.push(pt);GP.trv++;if(GP.tr.length>800)GP.tr.shift()}
- GP.last=pt;GP.v=v;S.time=(Date.now()-GP.t0)/1000;
+ GP.last=pt;GP.v=v;updHeading(c,pt);S.time=(Date.now()-GP.t0)/1000;
  gpsEval();gpsInfo();renderStats();
  if(showLeaflet())updLeaflet();else drawMap();
 }
@@ -633,7 +633,7 @@ function gpsEval(){
   if(near.app&&vk>10){if(l==="ok"){l="warn";t="Oldinda xavfli joy";s=`Siz belgilagan joygacha ${fmt(near.d)} m. Sekinlang.`}gpsRec("haz"+near.i,"warn",`Belgilangan xavfli joyga yaqinlashildi, ${fmt(vk)} km/soat`,0)}
   else if(l==="ok")s=`Belgilangan xavfli joy ${fmt(near.d)} m uzoqlikda.`;
  }
- const rc=GP.v>2?radCheck():null;
+ const rc=radCheck();
  if(rc){const kind=rc.p.r?"Radar":"Kamera",far=rc.p.r?500:300;
   if(rc.d<=far){
    const stage=rc.d<=100+GP.v*1.2?2:1;
@@ -707,24 +707,41 @@ function radInfo(){$("#radInfo").textContent=RAD.length?`Bazada ${RAD.length} ta
 fetch("radars.json").then(r=>r.ok?r.json():null).then(j=>{if(!j||typeof j.points!=="string")throw 0;RAD=j.points.split(";").map(x=>{const a=x.split(",");return{la:+a[0],lo:+a[1],r:a[2]==="1"}}).filter(p=>isFinite(p.la)&&isFinite(p.lo));RAD.forEach((p,i)=>{p.i=i});radInfo()}).catch(()=>radInfo());
 $("#radMode").value=["all","radar","off"].includes(radMode)?radMode:"all";
 $("#radMode").onchange=e=>{radMode=e.target.value;LS.set("radmode",radMode);radBadge(null)};
-function gpsHeading(){const T=GP.tr;if(T.length<3)return null;const a=T[T.length-3],b=T[T.length-1];if(Math.hypot(b.x-a.x,b.y-a.y)<8)return null;return bearing(a.la,a.lo,b.la,b.lo)}
+function gpsHeading(){return GP.hd2==null?null:GP.hd2}
+/* Harakat yo'nalishi: tezlik yetarli bo'lsa GPS bergan yo'nalish, aks holda kamida 10 m yurilgandagi ikki nuqta azimuti */
+function updHeading(c,pt){
+ if(GP.v>2.5&&c.heading!=null&&isFinite(c.heading)&&c.heading>0){GP.hd2=c.heading*Math.PI/180;GP.ha=pt;return}
+ if(c.accuracy!=null&&c.accuracy>50)return;
+ if(!GP.ha){GP.ha=pt;return}
+ if(Math.hypot(pt.x-GP.ha.x,pt.y-GP.ha.y)>=10){GP.hd2=bearing(GP.ha.la,GP.ha.lo,pt.la,pt.lo);GP.ha=pt}
+}
+let radRound=0;
 function radCheck(){
- /* Eng yaqin, harakat yo'nalishida oldinda turgan radar yoki kamera (700 m ichida) */
+ /* Oldindagi radar/kamera. Shartlar ataylab yumshoq: ro'yxatdagi koordinatalar yo'ldan chetda bo'lishi,
+    yo'l burilishi mumkin. "Oldinda" = harakat chizig'idan yon tomonga 60 m dan (uzoqda masofaning
+    chorak qismidan) ko'p chetlashmagan: yon ko'chalardagi kameralar aytilmaydi;
+    bir marta aytilgan radarga yaqinlashilayotgan ekan, u kuzatilaveradi; o'tilgach to'xtaydi. */
+ GP.radNear=null;
  if(radMode==="off"||!RAD.length||!GP.last)return null;
- const L=GP.last,h=gpsHeading();let best=null;
+ const L=GP.last,h=gpsHeading(),v=GP.v;radRound++;let best=null;
  for(const p of RAD){
   if(radMode==="radar"&&!p.r)continue;
-  if(Math.abs(p.la-L.la)>0.008||Math.abs(p.lo-L.lo)>0.011)continue;
-  const d=dist2(L.la,L.lo,p.la,p.lo);if(d>700)continue;
-  const st=RADS[p.i]||(RADS[p.i]={min:d,stage:0});
-  st.min=Math.min(st.min,d);
-  if(st.min<60&&d>st.min+10)st.stage=9; /* yonidan o'tib ketildi */
-  if(st.stage===9)continue;
-  if(h==null)continue; /* yo'nalish hali noma'lum */
-  {let df=Math.abs(bearing(L.la,L.lo,p.la,p.lo)-h);if(df>Math.PI)df=2*Math.PI-df;if(df>0.61&&d>15)continue}
+  const d=dist2(L.la,L.lo,p.la,p.lo);if(GP.radNear==null||d<GP.radNear)GP.radNear=d;
+  if(d>800)continue;
+  const st=RADS[p.i]||(RADS[p.i]={min:d,last:d,stage:0,passed:false});
+  const prev=st.last;st.last=d;st.seen=radRound;st.min=Math.min(st.min,d);
+  if(st.passed)continue;
+  if(st.min<80&&d>st.min+15){st.passed=true;continue} /* yonidan o'tib ketildi */
+  if(d>(p.r?500:300))continue;
+  let df=null;
+  if(h!=null){df=Math.abs(bearing(L.la,L.lo,p.la,p.lo)-h)*180/Math.PI%360;if(df>180)df=360-df;if(st.stage>0&&df>110&&d>25){st.passed=true;continue}}
+  let ahead=false;if(df!=null){const a=df*Math.PI/180,al=d*Math.cos(a),cr=d*Math.sin(a);ahead=al>0&&cr<=Math.max(60,al*.25)}
+  const locked=st.stage>0&&d<=prev+3;
+  if(!(ahead||locked||d<30))continue;
+  if(st.stage===0&&v<1.5)continue; /* joyida turganda yangi ogohlantirish yo'q */
   if(!best||d<best.d)best={p,d,st};
  }
- for(const k in RADS){const p=RAD[k];if(!p||dist2(L.la,L.lo,p.la,p.lo)>1500)delete RADS[k]}
+ for(const k in RADS)if(RADS[k].seen!==radRound)delete RADS[k];
  return best;
 }
 function radAnnounce(isRadar,stage){const k=(isRadar?"radar":"camera")+(stage>1?"100":"");vib(stage>1?[120,60,120]:120);if(!say(k))radBeep(stage)}
