@@ -23,25 +23,26 @@ adb exec-out screencap -p > "$OUT/01_ochildi.png"
 python3 "$CI/tap.py" "Haydashni boshlash" || cp ui_dump_fail.xml "$OUT/" 2>/dev/null
 sleep 5
 adb exec-out screencap -p > "$OUT/02_boshlandi.png"
-python3 "$CI/route.py" | while read -r I LON LAT; do
-  adb emu geo fix "$LON" "$LAT"
+# Marshrut 3-deskriptordan o'qiladi: tsikl ichidagi "adb shell" stdin'ni yutib yubormasligi uchun.
+while read -r I LON LAT <&3; do
+  adb emu geo fix "$LON" "$LAT" < /dev/null
   sleep 1
   case "$I" in
     33) adb exec-out screencap -p > "$OUT/03_oldinda_radar.png" ;;
     38) # Ilova fonga o'tadi (boshqa ilova ochilgandek), keyin ekran o'chadi:
         # 100 m ogohlantirishi shu holatda ham aytilishi kerak (foreground service).
-        adb shell input keyevent KEYCODE_HOME
+        adb shell input keyevent KEYCODE_HOME < /dev/null
         echo "HOME at $(date +%T)" >> "$OUT/events.txt" ;;
-    44) adb shell dumpsys notification --noredact | grep -A3 -i "saferoad" > "$OUT/notification.txt" || true
+    44) adb shell dumpsys notification --noredact < /dev/null | grep -A3 -i "saferoad" > "$OUT/notification.txt" || true
         adb exec-out screencap -p > "$OUT/04_fonda.png"
-        adb shell input keyevent KEYCODE_SLEEP
+        adb shell input keyevent KEYCODE_SLEEP < /dev/null
         echo "SLEEP at $(date +%T)" >> "$OUT/events.txt" ;;
-    75) adb shell input keyevent KEYCODE_WAKEUP
-        adb shell am start -n $PKG/.MainActivity
+    75) adb shell input keyevent KEYCODE_WAKEUP < /dev/null
+        adb shell am start -n $PKG/.MainActivity < /dev/null
         echo "WAKE at $(date +%T)" >> "$OUT/events.txt" ;;
     80) adb exec-out screencap -p > "$OUT/05_otib_ketdi.png" ;;
   esac
-done
+done 3< <(python3 "$CI/route.py")
 sleep 3
 kill $LOGPID || true
 grep -E " SR |flutter|AndroidRuntime|FATAL|audioplayers|Geolocator" "$OUT/logcat.txt" > "$OUT/sr.txt" || true
