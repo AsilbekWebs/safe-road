@@ -8,8 +8,10 @@ want = sys.argv[1]
 for attempt in range(10):
     subprocess.run(["adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml"], capture_output=True)
     xml = subprocess.run(["adb", "shell", "cat", "/sdcard/ui.xml"], capture_output=True, text=True).stdout
-    for node in re.finditer(r"<node [^>]*>", xml):
-        n = node.group(0)
+    nodes = [m.group(0) for m in re.finditer(r"<node [^>]*>", xml)]
+    # Avval bosiladigan (clickable) elementlar: matn ogohlantirish kartasida ham uchrashi mumkin.
+    nodes.sort(key=lambda n: 'clickable="true"' not in n)
+    for n in nodes:
         text = " ".join(re.findall(r'(?:text|content-desc)="([^"]*)"', n))
         if want in text:
             b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)

@@ -193,11 +193,11 @@ class _DriveScreenState extends State<DriveScreen> {
                       onLongPress: (_, point) => _markHazard(point),
                     ),
                     children: [
+                      // OpenStreetMap xaritasi (kalitsiz). Ko'rilgan joylar telefonda keshlanadi.
                       TileLayer(
-                        urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-                        subdomains: const ['a', 'b', 'c', 'd'],
-                        retinaMode: RetinaMode.isHighDensity(context),
+                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                         userAgentPackageName: 'uz.saferoad.safe_road',
+                        maxNativeZoom: 19,
                         maxZoom: 20,
                       ),
                       if (m.trail.length > 1)
@@ -246,12 +246,9 @@ class _DriveScreenState extends State<DriveScreen> {
                           ],
                         ),
                       ],
-                      RichAttributionWidget(
-                        alignment: AttributionAlignment.bottomLeft,
-                        attributions: const [
-                          TextSourceAttribution('OpenStreetMap'),
-                          TextSourceAttribution('CARTO'),
-                        ],
+                      const SimpleAttributionWidget(
+                        source: Text('© OpenStreetMap', style: TextStyle(fontSize: 11, color: Colors.black87)),
+                        backgroundColor: Color(0xB3FFFFFF),
                       ),
                     ],
                   ),
@@ -281,7 +278,7 @@ class _DriveScreenState extends State<DriveScreen> {
                   // O'ngda: tugmalar
                   Positioned(
                     right: 10,
-                    bottom: 16,
+                    bottom: 30,
                     child: Column(
                       children: [
                         _MapButton(

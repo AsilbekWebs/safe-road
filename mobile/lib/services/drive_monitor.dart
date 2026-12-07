@@ -63,7 +63,7 @@ class DriveMonitor extends ChangeNotifier {
   int? advisedKmh;
   AlertLevel level = AlertLevel.info;
   String title = 'Haydash boshlanmagan';
-  String subtitle = "«Haydashni boshlash» tugmasini bosing: radar, kamera va burilishlar ovoz bilan aytiladi.";
+  String subtitle = "Pastdagi sariq tugmani bosing: radar, kamera va burilishlar ovoz bilan aytiladi.";
 
   /// Holat qatori uchun: GPS aniqligi (m), yo'nalish, eng yaqin radar/kamera (m).
   double? gpsAccuracy;
