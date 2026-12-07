@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/fatigue.dart';
-import '../data/api_client.dart';
 import '../data/models.dart';
 import '../services/app_scope.dart';
 import '../widgets/common.dart';
@@ -76,12 +75,6 @@ class _FatigueScreenState extends State<FatigueScreen> {
     final s = AppScope.of(context);
     await s.store.addFatigue(FatigueRecord(at: DateTime.now(), medianMs: _median, kss: _kss));
     if (mounted) setState(() {});
-    if (!s.store.isLoggedIn) return;
-    try {
-      await s.api.sendFatigue(attempts: List.of(_times), kss: _kss);
-    } on ApiException catch (e) {
-      if (mounted) showMessage(context, 'Natija serverga yuborilmadi: ${e.message}', error: true);
-    }
   }
 
   @override

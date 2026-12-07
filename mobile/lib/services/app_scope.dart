@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../data/api_client.dart';
 import '../data/local_store.dart';
 import 'alert_player.dart';
 import 'crash_detector.dart';
@@ -13,14 +12,12 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 class AppServices {
   AppServices({
     required this.store,
-    required this.api,
     required this.alerts,
     required this.monitor,
     required this.crash,
   });
 
   final LocalStore store;
-  final ApiClient api;
   final AlertPlayer alerts;
   final DriveMonitor monitor;
   final CrashDetector crash;

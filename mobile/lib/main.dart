@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'data/api_client.dart';
 import 'data/local_store.dart';
 import 'data/radar_db.dart';
 import 'screens/home_shell.dart';
@@ -13,14 +12,12 @@ import 'widgets/common.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = await LocalStore.open();
-  final api = ApiClient(store);
   final alerts = AlertPlayer();
   await alerts.init();
   final crash = CrashDetector()..thresholdG = store.crashThresholdG;
-  final monitor = DriveMonitor(api: api, store: store, alerts: alerts)..radars = await RadarDb.load();
+  final monitor = DriveMonitor(store: store, alerts: alerts)..radars = await RadarDb.load();
   final services = AppServices(
     store: store,
-    api: api,
     alerts: alerts,
     monitor: monitor,
     crash: crash,

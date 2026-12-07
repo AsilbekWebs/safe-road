@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../services/app_scope.dart';
-import 'account_sheet.dart';
 import 'curve_screen.dart';
 import 'drive_screen.dart';
 import 'fatigue_screen.dart';
@@ -39,21 +38,11 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final store = AppScope.of(context).store;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_titles[_index], style: const TextStyle(fontWeight: FontWeight.w800)),
-        actions: [
-          IconButton(
-            tooltip: store.isLoggedIn ? 'Hisob: ${store.username ?? ''}' : 'Hisobga kirish',
-            icon: Icon(store.isLoggedIn ? Icons.account_circle : Icons.login),
-            onPressed: () async {
-              await showAccountSheet(context);
-              if (mounted) setState(() {});
-            },
-          ),
-        ],
-      ),
+      // Haydash ekrani — to'liq xarita, sarlavhasiz.
+      appBar: _index == 0
+          ? null
+          : AppBar(title: Text(_titles[_index], style: const TextStyle(fontWeight: FontWeight.w800))),
       body: IndexedStack(
         index: _index,
         children: const [DriveScreen(), CurveScreen(), FatigueScreen(), LearnScreen(), SosScreen()],

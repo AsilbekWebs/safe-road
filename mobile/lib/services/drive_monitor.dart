@@ -3,12 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 
-import '../config.dart';
 import '../core/geo.dart';
 import '../core/physics.dart';
 import '../core/radar_tracker.dart';
-import '../data/api_client.dart';
+import '../core/speed_filter.dart';
 import '../data/local_store.dart';
 import '../data/models.dart';
 import '../data/radar_db.dart';
@@ -16,39 +16,42 @@ import 'alert_player.dart';
 
 enum AlertLevel { info, warn, danger }
 
-/// Haydash paytidagi asosiy mantiq:
+/// Haydash paytidagi asosiy mantiq (hammasi telefonda, internet va hisobsiz):
 /// 1) GPS izidan joriy burilish radiusi topiladi va xavfsiz tezlik bilan solishtiriladi;
-/// 2) backenddan olingan xavfli zonalarga yaqinlashganda oldindan ogohlantiriladi;
-/// 3) hodisalar va haydash bahosi safar hisobotiga yoziladi.
+/// 2) statsionar radar va kameralar ovoz bilan oldindan aytiladi;
+/// 3) haydovchi xaritada belgilagan xavfli joylarga yaqinlashganda ogohlantiriladi;
+/// 4) hodisalar va haydash bahosi safar yakunida ko'rsatiladi.
 class DriveMonitor extends ChangeNotifier {
-  DriveMonitor({required this.api, required this.store, required this.alerts});
+  DriveMonitor({required this.store, required this.alerts}) : hazards = store.hazards;
 
-  final ApiClient api;
   final LocalStore store;
   final AlertPlayer alerts;
 
+  /// Safar davomidagi kuzatuv (Androidda foreground service).
   StreamSubscription<Position>? _sub;
+
+  /// Safar boshlanmaganda ham xaritada joylashuvni ko'rsatish uchun.
+  StreamSubscription<Position>? _preview;
+
   final CurvatureEstimator _curvature = CurvatureEstimator();
-  final Map<int, double> _zoneDistance = {};
   final Map<String, DateTime> _cooldown = {};
-  Position? _zonesFetchedAt;
-  DateTime _zoneRetryAfter = DateTime.fromMillisecondsSinceEpoch(0);
-  bool _fetchingZones = false;
 
-  List<DangerZone> zones = [];
-
-  /// Statsionar radar va kameralar (assets/radars.json, IIV ro'yxati).
   final RadarTracker _radar = RadarTracker();
   List<RadarPoint> get radars => _radar.points;
   set radars(List<RadarPoint> v) => _radar.points = v;
-  Position? _headingFrom;
-  double _speedSmooth = 0;
 
-  /// Holat qatori uchun: GPS aniqligi (m), yo'nalish ma'lummi, eng yaqin radar/kamera (m).
-  double? gpsAccuracy;
-  bool get headingKnown => _heading != null;
-  double? get nearestRadarM => _radar.nearestM;
+  /// Haydovchi belgilagan xavfli joylar.
+  List<HazardMark> hazards;
+  final Map<int, double> _hazardDist = {};
+  final Set<int> _hazardWarned = {};
+
+  /// Safar izi (xaritada chiziq).
+  final List<LatLng> trail = [];
+
+  Position? _headingFrom;
   double? _heading; // gradus, shimoldan soat yo'nalishida
+  final SpeedFilter _speed = SpeedFilter();
+
   String? radarKind; // 'Radar' yoki 'Kamera', oldinda bo'lsa
   double? radarDistance;
   bool radarIsRadar = false;
@@ -60,7 +63,13 @@ class DriveMonitor extends ChangeNotifier {
   int? advisedKmh;
   AlertLevel level = AlertLevel.info;
   String title = 'Haydash boshlanmagan';
-  String subtitle = "«Boshlash» tugmasini bosing. Telefonni mahkamlang va yo'lda ekranga qaramang.";
+  String subtitle = "«Haydashni boshlash» tugmasini bosing: radar, kamera va burilishlar ovoz bilan aytiladi.";
+
+  /// Holat qatori uchun: GPS aniqligi (m), yo'nalish, eng yaqin radar/kamera (m).
+  double? gpsAccuracy;
+  double? get heading => _heading;
+  bool get headingKnown => _heading != null;
+  double? get nearestRadarM => _radar.nearestM;
 
   DateTime? startedAt;
   double distanceM = 0;
@@ -74,22 +83,68 @@ class DriveMonitor extends ChangeNotifier {
   Surface get surface => surfaceById(store.surfaceId);
   Duration get elapsed => startedAt == null ? Duration.zero : DateTime.now().difference(startedAt!);
 
-  Future<bool> start() async {
-    error = null;
+  Future<bool> _ensurePermission() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        return _fail("Telefonda joylashuv (GPS) o'chirilgan. Uni yoqing.");
+        error = "Telefonda joylashuv (GPS) o'chirilgan. Uni yoqing.";
+        return false;
       }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
-        return _fail('Joylashuvga ruxsat berilmadi. Telefon sozlamalarida ruxsat bering.');
+        error = 'Joylashuvga ruxsat berilmadi. Telefon sozlamalarida Safe Road uchun joylashuvga ruxsat bering.';
+        return false;
       }
     } catch (e) {
-      return _fail('GPS xatosi: $e');
+      error = 'GPS xatosi: $e';
+      return false;
     }
+    error = null;
+    return true;
+  }
+
+  /// Xaritada turgan joyni ko'rsatish (safar boshlanmagan bo'lsa ham). Ilova ochilganda chaqiriladi.
+  Future<void> showLocation() async {
+    if (running || _preview != null) return;
+    if (!await _ensurePermission()) {
+      notifyListeners();
+      return;
+    }
+    if (position == null) {
+      try {
+        position = await Geolocator.getLastKnownPosition();
+      } catch (_) {}
+      notifyListeners();
+    }
+    if (running || _preview != null) return;
+    _preview = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.best, distanceFilter: 0),
+    ).listen(_onPreview, onError: (Object e) {
+      error = 'GPS xatosi: $e';
+      notifyListeners();
+    });
+  }
+
+  void _onPreview(Position p) {
+    final prev = position;
+    position = p;
+    gpsAccuracy = p.accuracy;
+    final v = _speedOf(p, prev);
+    speedKmh = v * 3.6;
+    _updateHeading(p, v);
+    error = null;
+    notifyListeners();
+  }
+
+  Future<bool> start() async {
+    if (!await _ensurePermission()) {
+      notifyListeners();
+      return false;
+    }
+    await _preview?.cancel();
+    _preview = null;
     _resetTrip();
     running = true;
     startedAt = DateTime.now();
@@ -141,10 +196,12 @@ class DriveMonitor extends ChangeNotifier {
     level = AlertLevel.info;
     title = 'Safar tugadi';
     subtitle = 'Masofa ${(distanceM / 1000).toStringAsFixed(2)} km, haydash bahosi $score.';
-    speedKmh = 0;
     advisedKmh = null;
     curveRadius = null;
+    radarKind = null;
+    radarDistance = null;
     notifyListeners();
+    unawaited(showLocation());
     return summary;
   }
 
@@ -161,6 +218,24 @@ class DriveMonitor extends ChangeNotifier {
     ));
   }
 
+  // ---- Xavfli joylar ----
+  Future<void> addHazard(HazardMark h) async {
+    hazards = [...hazards, h];
+    await _saveHazards();
+  }
+
+  Future<void> removeHazard(HazardMark h) async {
+    hazards = hazards.where((x) => !identical(x, h)).toList();
+    await _saveHazards();
+  }
+
+  Future<void> _saveHazards() async {
+    _hazardDist.clear();
+    _hazardWarned.clear();
+    await store.saveHazards(hazards);
+    notifyListeners();
+  }
+
   void _resetTrip() {
     distanceM = 0;
     maxSpeedKmh = 0;
@@ -168,24 +243,16 @@ class DriveMonitor extends ChangeNotifier {
     dangerous = 0;
     score = 100;
     events.clear();
+    trail.clear();
     _curvature.reset();
     _cooldown.clear();
-    _zoneDistance.clear();
+    _hazardDist.clear();
+    _hazardWarned.clear();
     curveRadius = null;
     advisedKmh = null;
     _radar.reset();
-    _speedSmooth = 0;
-    gpsAccuracy = null;
-    _headingFrom = null;
-    _heading = null;
     radarKind = null;
     radarDistance = null;
-  }
-
-  bool _fail(String message) {
-    error = message;
-    notifyListeners();
-    return false;
   }
 
   void _onPosition(Position p) {
@@ -198,53 +265,31 @@ class DriveMonitor extends ChangeNotifier {
     if (prev != null && v > 1.0) {
       distanceM += Geolocator.distanceBetween(prev.latitude, prev.longitude, p.latitude, p.longitude);
     }
+    if (p.accuracy <= 30) {
+      final here = LatLng(p.latitude, p.longitude);
+      if (trail.isEmpty ||
+          Geolocator.distanceBetween(trail.last.latitude, trail.last.longitude, here.latitude, here.longitude) >= 5) {
+        trail.add(here);
+        if (trail.length > 5000) trail.removeAt(0);
+      }
+    }
     // Joyida turganda GPS "sakrashi" burilish deb hisoblanmasligi uchun.
     // Aniqligi past (±20 m dan yomon) nuqtalar ham hisobga olinmaydi.
     if (v > 2.0 && p.accuracy <= 20) _curvature.add(p.latitude, p.longitude);
     curveRadius = _curvature.radius();
     _updateHeading(p, v);
-    _maybeFetchZones(p);
     _evaluate(p);
     debugPrint('SR pos ${p.latitude.toStringAsFixed(5)},${p.longitude.toStringAsFixed(5)} '
         'v=${speedKmh.round()} h=${_heading?.round()} acc=${p.accuracy.round()} near=${_radar.nearestM?.round()}');
     notifyListeners();
   }
 
-  Future<void> _maybeFetchZones(Position p) async {
-    if (_fetchingZones || DateTime.now().isBefore(_zoneRetryAfter)) return;
-    final last = _zonesFetchedAt;
-    if (last != null &&
-        Geolocator.distanceBetween(last.latitude, last.longitude, p.latitude, p.longitude) < zoneRefetchDistanceM) {
-      return;
-    }
-    _fetchingZones = true;
-    try {
-      zones = await api.nearbyZones(p.latitude, p.longitude);
-      _zonesFetchedAt = p;
-    } catch (_) {
-      // Internet bo'lmasa, oldingi zonalar bilan davom etamiz va 30 soniyadan keyin qayta urinamiz.
-      _zoneRetryAfter = DateTime.now().add(const Duration(seconds: 30));
-    } finally {
-      _fetchingZones = false;
-    }
-  }
-
-  int? _zoneLimit(DangerZone z, Vehicle veh, Surface surf) {
-    int? limit = z.speedLimit;
-    final r = z.curveRadiusM;
-    if (r != null && r > 0) {
-      final advised = curveLimitsFor(r, veh, surf).advised();
-      if (advised != null) limit = limit == null ? advised : math.min(limit, advised);
-    }
-    return limit;
-  }
-
   void _evaluate(Position p) {
     final veh = vehicle;
     final surf = surface;
     var lvl = AlertLevel.info;
-    var t = "Yo'l to'g'ri";
-    var s = 'Burilish aniqlanmadi.';
+    var t = speedKmh < 1 ? "To'xtab turibsiz" : "Yo'l to'g'ri";
+    var s = speedKmh < 1 ? 'Harakatlanganda ogohlantirishlar avtomatik beriladi.' : 'Burilish aniqlanmadi.';
     int? adv;
 
     // 1) Joriy burilish (GPS izi bo'yicha)
@@ -268,36 +313,26 @@ class DriveMonitor extends ChangeNotifier {
       }
     }
 
-    // 2) Xavfli zonalar (backenddan)
-    for (final z in zones) {
-      final d = Geolocator.distanceBetween(p.latitude, p.longitude, z.latitude, z.longitude);
-      final prevD = _zoneDistance[z.id];
-      _zoneDistance[z.id] = d;
-      final limit = _zoneLimit(z, veh, surf);
-      if (limit == null) continue;
-      final inside = d <= z.radiusM;
-      final approaching = prevD != null && d < prevD;
-      final reach = z.radiusM + brakingNeedM(speedKmh, limit.toDouble()) + 60;
-      if (!inside && !(approaching && d <= reach)) continue;
-
-      adv = adv == null ? limit : math.min(adv, limit);
-      final left = math.max(0, d - z.radiusM).round();
-      if (speedKmh > limit + 3) {
-        if (lvl != AlertLevel.danger) {
+    // 2) Haydovchi belgilagan xavfli joylar: 150 m qolganda, yaqinlashib kelayotgan bo'lsa
+    for (var i = 0; i < hazards.length; i++) {
+      final h = hazards[i];
+      final d = Geolocator.distanceBetween(p.latitude, p.longitude, h.lat, h.lon);
+      final prevD = _hazardDist[i];
+      _hazardDist[i] = d;
+      if (d > 400) {
+        _hazardWarned.remove(i);
+        continue;
+      }
+      final approaching = prevD != null && d < prevD - 0.5;
+      if (d <= 150 && approaching && speedKmh > 10) {
+        if (lvl == AlertLevel.info) {
           lvl = AlertLevel.warn;
-          t = inside ? '${z.kindDisplay}: sekinlang' : 'Tezlikni $limit km/soatgacha pasaytiring';
-          s = inside
-              ? '${z.name}. Tavsiya $limit km/soat, sizda ${speedKmh.round()}.'
-              : '$left m dan keyin: ${z.name}.';
+          t = 'Oldinda: ${h.title.toLowerCase()}';
+          s = '${d.round()} m. Siz belgilagan xavfli joy, sekinlang.';
         }
-        if (inside) {
-          _record('zone${z.id}', 'zone_speeding', '${z.name}: ${speedKmh.round()} km/soat', p, limit.toDouble());
-        } else {
-          _record('pre${z.id}', 'warning', 'Ogohlantirish: ${z.name}', p, limit.toDouble(), penalty: 0);
+        if (_hazardWarned.add(i)) {
+          _record('haz$i', 'warning', 'Belgilangan xavfli joy: ${h.title}', p, null, penalty: 0);
         }
-      } else if (lvl == AlertLevel.info) {
-        t = inside ? z.name : 'Oldinda: ${z.kindDisplay.toLowerCase()}';
-        s = inside ? "Tavsiya etilgan tezlik $limit km/soat. Ehtiyot bo'ling." : '$left m. Tavsiya $limit km/soat.';
       }
     }
 
@@ -373,24 +408,15 @@ class DriveMonitor extends ChangeNotifier {
 
   static double _round6(double v) => double.parse(v.toStringAsFixed(6));
 
-  /// Tezlik: GPS bergan qiymat; ayrim telefonlar (va emulyator) tezlikni 0 deb beradi,
-  /// shunda ikki nuqta orasidagi masofa va vaqtdan hisoblanadi.
-  double _speedOf(Position p, Position? prev) {
-    if (p.speed.isFinite && p.speed > 0.3) {
-      _speedSmooth = p.speed;
-      return p.speed;
-    }
-    var calc = 0.0;
-    if (prev != null) {
-      final dt = p.timestamp.difference(prev.timestamp).inMilliseconds / 1000.0;
-      if (dt > 0.3 && dt < 10 && p.accuracy < 50) {
-        final d = Geolocator.distanceBetween(prev.latitude, prev.longitude, p.latitude, p.longitude);
-        if (d >= 3) calc = d / dt;
-      }
-    }
-    _speedSmooth = _speedSmooth * 0.4 + calc * 0.6;
-    return _speedSmooth < 0.5 ? 0.0 : _speedSmooth;
-  }
+  /// Tezlik, m/s (GPS shovqini tozalangan, qarang: [SpeedFilter]).
+  double _speedOf(Position p, Position? prev) => _speed.update(
+        lat: p.latitude,
+        lon: p.longitude,
+        time: p.timestamp,
+        speed: p.speed,
+        speedAccuracy: p.speedAccuracy,
+        accuracy: p.accuracy,
+      );
 
   /// Harakat yo'nalishi: tezlik yetarli bo'lsa GPS bergan yo'nalish, aks holda
   /// kamida 10 m yurilgandagi ikki nuqta orasidagi azimut.
@@ -400,6 +426,7 @@ class DriveMonitor extends ChangeNotifier {
       _headingFrom = p;
       return;
     }
+    if (v < 1) return; // joyida turganda yo'nalish o'zgarmaydi
     final from = _headingFrom;
     if (from == null) {
       _headingFrom = p;
@@ -414,6 +441,7 @@ class DriveMonitor extends ChangeNotifier {
   @override
   void dispose() {
     _sub?.cancel();
+    _preview?.cancel();
     super.dispose();
   }
 }

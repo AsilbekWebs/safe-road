@@ -1,48 +1,6 @@
 // Ilova va API o'rtasidagi ma'lumot turlari.
 
-double _toDouble(dynamic v) => v is num ? v.toDouble() : double.parse(v.toString());
-double? _toDoubleOrNull(dynamic v) => v == null ? null : _toDouble(v);
 int? _toIntOrNull(dynamic v) => v == null ? null : (v as num).toInt();
-
-/// Backenddagi DangerZone (xavfli zona).
-class DangerZone {
-  DangerZone({
-    required this.id,
-    required this.name,
-    required this.kind,
-    required this.kindDisplay,
-    required this.latitude,
-    required this.longitude,
-    required this.radiusM,
-    this.speedLimit,
-    this.curveRadiusM,
-    this.accidentsLastYear = 0,
-  });
-
-  factory DangerZone.fromJson(Map<String, dynamic> j) => DangerZone(
-        id: (j['id'] as num).toInt(),
-        name: j['name'] as String,
-        kind: j['kind'] as String,
-        kindDisplay: (j['kind_display'] ?? j['kind']) as String,
-        latitude: _toDouble(j['latitude']),
-        longitude: _toDouble(j['longitude']),
-        radiusM: _toDouble(j['radius_m'] ?? 150),
-        speedLimit: _toIntOrNull(j['speed_limit']),
-        curveRadiusM: _toDoubleOrNull(j['curve_radius_m']),
-        accidentsLastYear: _toIntOrNull(j['accidents_last_year']) ?? 0,
-      );
-
-  final int id;
-  final String name;
-  final String kind;
-  final String kindDisplay;
-  final double latitude;
-  final double longitude;
-  final double radiusM;
-  final int? speedLimit;
-  final double? curveRadiusM;
-  final int accidentsLastYear;
-}
 
 /// Safar davomidagi hodisa (backend: TripEvent).
 class TripEventData {
@@ -150,7 +108,7 @@ class FatigueRecord {
   Map<String, dynamic> toJson() => {'at': at.toIso8601String(), 'median_ms': medianMs, 'kss': kss};
 }
 
-/// Xavf haqida xabar turlari (backend: HazardReport.Type).
+/// Xavfli joy turlari.
 const Map<String, String> hazardTypes = {
   'pothole': 'Chuqur',
   'traffic_light': 'Svetofor ishlamayapti',
@@ -158,3 +116,26 @@ const Map<String, String> hazardTypes = {
   'lighting': 'Yoritilmagan joy',
   'other': 'Boshqa',
 };
+
+/// Haydovchi xaritada belgilagan xavfli joy (telefonda saqlanadi).
+class HazardMark {
+  HazardMark({required this.lat, required this.lon, required this.type, this.note = '', required this.at});
+
+  factory HazardMark.fromJson(Map<String, dynamic> j) => HazardMark(
+        lat: (j['lat'] as num).toDouble(),
+        lon: (j['lon'] as num).toDouble(),
+        type: j['type'] as String? ?? 'other',
+        note: j['note'] as String? ?? '',
+        at: DateTime.tryParse(j['at'] as String? ?? '') ?? DateTime.now(),
+      );
+
+  final double lat;
+  final double lon;
+  final String type;
+  final String note;
+  final DateTime at;
+
+  String get title => hazardTypes[type] ?? 'Xavfli joy';
+
+  Map<String, dynamic> toJson() => {'lat': lat, 'lon': lon, 'type': type, 'note': note, 'at': at.toIso8601String()};
+}
