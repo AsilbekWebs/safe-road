@@ -16,6 +16,10 @@ Flutter loyihasi `mobile/` papkasida. Har bir o'zgarishdan keyin GitHub Actions 
    (ilova fonda va ekran o'chiq holatda ham).
 
 O'rnatish: APK ni telefonda oching, "Noma'lum manbalardan o'rnatish"ga ruxsat bering.
+Ilova hisob (login) va serversiz ishlaydi: sozlamalar, kontaktlar va belgilangan xavfli joylar telefonda saqlanadi.
+Haydash ekrani — OpenStreetMap xaritasi: turgan joy (ko'k nuqta, harakatda yo'nalish strelkasi), radar va kameralar,
+belgilangan xavfli joylar (xaritada uzoq bosib qo'shiladi), safar izi. Xarita uchun internet kerak,
+ogohlantirishlar internetsiz ishlaydi. Joyida turganda GPS shovqini tezlik sifatida ko'rsatilmaydi (`SpeedFilter`).
 Haydash rejimida kuzatuv foreground service sifatida ishlaydi (bildirishnomada "Safe Road ishlayapti"):
 ekran o'chsa yoki navigator ochilsa ham radar aytiladi. Ovoz telefonning media ovozi balandligida chalinadi.
 
