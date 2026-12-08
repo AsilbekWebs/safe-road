@@ -108,6 +108,14 @@ class AlertPlayer {
     }
   }
 
+  /// Matnni o'qib berish (qurilmada o'zbek ovozi bo'lsa).
+  Future<void> speak(String text) async {
+    if (!_voice) return;
+    try {
+      await _tts.speak(text);
+    } catch (_) {}
+  }
+
   Future<void> tick() async {
     await HapticFeedback.mediumImpact();
     await SystemSound.play(SystemSoundType.click);

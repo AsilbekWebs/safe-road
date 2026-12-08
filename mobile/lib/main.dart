@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:yandex_maps_mapkit/init.dart' as ymk;
 
+import 'ai/assistant.dart';
 import 'data/local_store.dart';
 import 'data/radar_db.dart';
 import 'map/yandex_api.dart';
@@ -33,8 +34,10 @@ Future<void> main() async {
     crash: crash,
     weather: weather,
     nav: nav,
+    assistant: Assistant(monitor: monitor, nav: nav, weather: weather),
   );
   nav.attach(monitor);
+  initAi();
   runApp(AppScope(services: services, child: const SafeRoadApp()));
   // Telegram va boshqa ilovalardan kelgan lokatsiya havolalari.
   nav.listenForLinks();

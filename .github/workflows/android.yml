@@ -52,13 +52,41 @@ jobs:
           import json, pathlib, tarfile
           cfg = json.load(open('.dart_tool/package_config.json'))
           for p in cfg['packages']:
-              if p['name'] in ('yandex_maps_mapkit', 'app_links', 'flutter_map'):
+              if p['name'] in ('yandex_maps_mapkit', 'firebase_ai', 'speech_to_text'):
                   root = pathlib.Path(p['rootUri'].replace('file://', ''))
                   with tarfile.open(f"../out/{p['name']}_src.tgz", 'w:gz') as t:
                       for sub in ('lib', 'pubspec.yaml', 'android/build.gradle', 'CHANGELOG.md'):
                           if (root / sub).exists():
                               t.add(root / sub, arcname=sub)
                   print(p['name'], root)
+          PY
+
+      - name: Kalitlar (Yandex MapKit, Firebase)
+        working-directory: mobile
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          out = {'MAPKIT_API_KEY': os.environ.get('MAPKIT_API_KEY', '').strip()}
+          raw = os.environ.get('GOOGLE_SERVICES_JSON', '').strip()
+          if raw:
+              g = json.loads(raw)
+              clients = g.get('client', [])
+              c = next((c for c in clients
+                        if c['client_info']['android_client_info']['package_name'] == 'uz.saferoad.safe_road'),
+                       clients[0] if clients else None)
+              if c:
+                  out.update(
+                      FIREBASE_API_KEY=c['api_key'][0]['current_key'],
+                      FIREBASE_APP_ID=c['client_info']['mobilesdk_app_id'],
+                      FIREBASE_SENDER_ID=g['project_info']['project_number'],
+                      FIREBASE_PROJECT_ID=g['project_info']['project_id'],
+                      FIREBASE_STORAGE_BUCKET=g['project_info'].get('storage_bucket', ''),
+                  )
+          json.dump(out, open('../keys.json', 'w'))
+          print('kalitlar:', {k: bool(v) for k, v in out.items()})
           PY
 
       - name: Testlar
@@ -71,7 +99,7 @@ jobs:
           # Har bir protsessor turi uchun alohida APK: Yandex MapKit bilan umumiy APK 150 MB dan oshadi.
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64,android-x64 \
             --build-name "0.3.${{ github.run_number }}" --build-number "${{ github.run_number }}" \
-            --dart-define=MAPKIT_API_KEY=${{ secrets.MAPKIT_API_KEY }} 2>&1 | tee ../out/build.log
+            --dart-define-from-file=../keys.json 2>&1 | tee ../out/build.log
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../out/safe-road.apk
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ../out/safe-road-32bit.apk
           cp build/app/outputs/flutter-apk/app-x86_64-release.apk ../out/safe-road-x86_64.apk

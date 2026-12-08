@@ -16,6 +16,7 @@ import '../data/avatars.dart';
 import '../map/yandex_api.dart';
 import '../map/yandex_drive_map.dart';
 import '../nav/models.dart';
+import 'assistant_sheet.dart';
 import 'nav_widgets.dart';
 import '../widgets/common.dart';
 
@@ -61,6 +62,9 @@ class _DriveScreenState extends State<DriveScreen> {
     final nav = AppScope.of(context).nav;
     _nav = nav;
     nav.addListener(_onNav);
+    final ai = AppScope.of(context).assistant;
+    ai.onStartNavigation = _go;
+    ai.onStopNavigation = _stopNav;
     // Ilova ochilishi bilan joylashuvga ruxsat so'raladi va xaritada turgan joy ko'rsatiladi.
     WidgetsBinding.instance.addPostFrameCallback((_) => m.showLocation());
   }
@@ -441,6 +445,17 @@ class _DriveScreenState extends State<DriveScreen> {
                     bottom: 30,
                     child: Column(
                       children: [
+                        _MapButton(
+                          icon: Icons.auto_awesome,
+                          tooltip: 'AI yordamchi',
+                          onTap: () => showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            useSafeArea: true,
+                            builder: (_) => const AssistantSheet(),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         if (yandexEnabled) ...[
                           TrafficButton(
                             on: _traffic,

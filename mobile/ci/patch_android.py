@@ -22,6 +22,7 @@ perms = [
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.WAKE_LOCK",
     "android.permission.VIBRATE",
+    "android.permission.RECORD_AUDIO",
 ]
 block = "".join(f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in s)
 s = s.replace("    <application", block + "    <application", 1)
@@ -49,6 +50,9 @@ queries = """        <intent>
         </intent>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE"/>
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
 """
 if "<queries>" in s:

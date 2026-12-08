@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../ai/assistant.dart';
 import '../data/local_store.dart';
 import 'alert_player.dart';
 import 'crash_detector.dart';
@@ -19,6 +20,7 @@ class AppServices {
     required this.crash,
     required this.weather,
     required this.nav,
+    required this.assistant,
   });
 
   final LocalStore store;
@@ -27,6 +29,7 @@ class AppServices {
   final CrashDetector crash;
   final WeatherService weather;
   final NavState nav;
+  final Assistant assistant;
 }
 
 class AppScope extends InheritedWidget {
