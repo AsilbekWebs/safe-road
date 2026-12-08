@@ -44,6 +44,23 @@ jobs:
         working-directory: mobile
         run: flutter pub get 2>&1 | tee ../out/pub-get.log
 
+      - name: Yandex MapKit API manbasi (ma'lumot uchun)
+        if: always()
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, tarfile
+          cfg = json.load(open('.dart_tool/package_config.json'))
+          for p in cfg['packages']:
+              if p['name'] in ('yandex_maps_mapkit', 'app_links', 'flutter_map'):
+                  root = pathlib.Path(p['rootUri'].replace('file://', ''))
+                  with tarfile.open(f"../out/{p['name']}_src.tgz", 'w:gz') as t:
+                      for sub in ('lib', 'pubspec.yaml', 'android/build.gradle', 'CHANGELOG.md'):
+                          if (root / sub).exists():
+                              t.add(root / sub, arcname=sub)
+                  print(p['name'], root)
+          PY
+
       - name: Testlar
         working-directory: mobile
         run: flutter test 2>&1 | tee ../out/test.log
@@ -51,7 +68,8 @@ jobs:
       - name: APK yig'ish
         working-directory: mobile
         run: |
-          flutter build apk --release --build-name "0.2.${{ github.run_number }}" --build-number "${{ github.run_number }}" 2>&1 | tee ../out/build.log
+          flutter build apk --release --build-name "0.3.${{ github.run_number }}" --build-number "${{ github.run_number }}" \
+            --dart-define=MAPKIT_API_KEY=${{ secrets.MAPKIT_API_KEY }} 2>&1 | tee ../out/build.log
           cp build/app/outputs/flutter-apk/app-release.apk ../out/safe-road.apk
           ls -la ../out
 
@@ -127,8 +145,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp res/build-out/safe-road.apk safe-road.apk
-          gh release create "v0.2.${{ github.run_number }}" safe-road.apk \
+          gh release create "v0.3.${{ github.run_number }}" safe-road.apk \
             --repo "${{ github.repository }}" \
-            --title "Safe Road 0.2.${{ github.run_number }}" \
+            --title "Safe Road 0.3.${{ github.run_number }}" \
             --notes "Android APK. Emulyator sinovi: ${{ needs.emulator.result }}." \
             --latest

@@ -91,4 +91,15 @@ void main() {
     final t2 = RadarTracker(pts)..mode = 'off';
     expect(driveNorth(t2).where((s) => s.$2 != null), isEmpty);
   });
+
+  test("radar yonidan o'tilganda bir marta 'Radardan chiqdingiz' hodisasi", () {
+    final t = RadarTracker(pts);
+    final lon = radarLon;
+    var passedCount = 0;
+    for (var y = -900.0; y <= 300; y += 15) {
+      t.update(radarLat + y / 110540, lon, 0, 15);
+      if (t.justPassed != null) passedCount++;
+    }
+    expect(passedCount, 1);
+  });
 }

@@ -4,6 +4,8 @@ import '../data/local_store.dart';
 import 'alert_player.dart';
 import 'crash_detector.dart';
 import 'drive_monitor.dart';
+import 'nav_state.dart';
+import 'weather_service.dart';
 
 /// Istalgan joydan sahifa ochish uchun (masalan, zarba aniqlanganda SOS oynasi).
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -15,12 +17,16 @@ class AppServices {
     required this.alerts,
     required this.monitor,
     required this.crash,
+    required this.weather,
+    required this.nav,
   });
 
   final LocalStore store;
   final AlertPlayer alerts;
   final DriveMonitor monitor;
   final CrashDetector crash;
+  final WeatherService weather;
+  final NavState nav;
 }
 
 class AppScope extends InheritedWidget {

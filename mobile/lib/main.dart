@@ -7,6 +7,8 @@ import 'services/alert_player.dart';
 import 'services/app_scope.dart';
 import 'services/crash_detector.dart';
 import 'services/drive_monitor.dart';
+import 'services/nav_state.dart';
+import 'services/weather_service.dart';
 import 'widgets/common.dart';
 
 Future<void> main() async {
@@ -15,14 +17,20 @@ Future<void> main() async {
   final alerts = AlertPlayer();
   await alerts.init();
   final crash = CrashDetector()..thresholdG = store.crashThresholdG;
-  final monitor = DriveMonitor(store: store, alerts: alerts)..radars = await RadarDb.load();
+  final weather = WeatherService();
+  final nav = NavState();
+  final monitor = DriveMonitor(store: store, alerts: alerts, weather: weather)..radars = await RadarDb.load();
   final services = AppServices(
     store: store,
     alerts: alerts,
     monitor: monitor,
     crash: crash,
+    weather: weather,
+    nav: nav,
   );
   runApp(AppScope(services: services, child: const SafeRoadApp()));
+  // Telegram va boshqa ilovalardan kelgan lokatsiya havolalari.
+  nav.listenForLinks();
 }
 
 class SafeRoadApp extends StatelessWidget {

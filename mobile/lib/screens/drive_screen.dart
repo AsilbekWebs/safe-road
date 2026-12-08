@@ -7,11 +7,12 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../core/physics.dart';
 import '../data/models.dart';
 import '../data/radar_db.dart';
 import '../services/app_scope.dart';
 import '../services/drive_monitor.dart';
+import '../services/nav_state.dart';
+import '../data/avatars.dart';
 import '../widgets/common.dart';
 
 /// Toshkent markazi: joylashuv hali aniqlanmaganda xarita shu yerdan ochiladi.
@@ -54,14 +55,26 @@ class _DriveScreenState extends State<DriveScreen> {
   }
 
   void _onMonitor() {
-    final p = _monitor?.position;
-    if (p == null || !_mapReady) return;
+    final m = _monitor;
+    final p = m?.position;
+    if (m == null || p == null || !_mapReady) return;
     final here = LatLng(p.latitude, p.longitude);
     if (!_centeredOnce) {
       _centeredOnce = true;
       _map.move(here, 17);
-    } else if (_follow) {
-      _map.move(here, _map.camera.zoom);
+      return;
+    }
+    if (!_follow) return;
+    final h = m.heading;
+    if (m.running && h != null) {
+      // Navigatsiya ko'rinishi: xarita harakat yo'nalishiga buriladi, mashina ekranning pastki qismida.
+      final zoom = _map.camera.zoom;
+      final mpp = 156543.03392 * math.cos(p.latitude * math.pi / 180) / math.pow(2, zoom);
+      final aheadM = _map.camera.nonRotatedSize.height * 0.22 * mpp;
+      final c = const Distance().offset(here, aheadM, h);
+      _map.moveAndRotate(c, zoom, -h);
+    } else {
+      _map.moveAndRotate(here, _map.camera.zoom, 0);
     }
   }
 
@@ -161,10 +174,11 @@ class _DriveScreenState extends State<DriveScreen> {
     final m = s.monitor;
     _radarMarkers ??= _buildRadarMarkers(m.radars);
     return AnimatedBuilder(
-      animation: m,
+      animation: Listenable.merge([m, s.nav, s.weather]),
       builder: (context, _) {
         final p = m.position;
         final here = p == null ? null : LatLng(p.latitude, p.longitude);
+        final dest = s.nav.destination;
         // Xarita och rangda: holat qatoridagi belgilar qora bo'lsin.
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle.dark,
@@ -222,6 +236,19 @@ class _DriveScreenState extends State<DriveScreen> {
                             ),
                         ],
                       ),
+                      if (dest != null)
+                        MarkerLayer(
+                          markers: [
+                            Marker(
+                              point: LatLng(dest.lat!, dest.lon!),
+                              width: 44,
+                              height: 44,
+                              alignment: Alignment.topCenter,
+                              child: const Icon(Icons.location_on, color: AppColors.red, size: 44,
+                                  shadows: [Shadow(color: Colors.black54, blurRadius: 4)]),
+                            ),
+                          ],
+                        ),
                       if (here != null && p != null) ...[
                         CircleLayer(
                           circles: [
@@ -241,7 +268,7 @@ class _DriveScreenState extends State<DriveScreen> {
                               point: here,
                               width: 56,
                               height: 56,
-                              child: _MyLocationDot(heading: m.heading, moving: m.speedKmh > 3),
+                              child: _CarMarker(asset: m.avatar.asset, heading: m.heading),
                             ),
                           ],
                         ),
@@ -314,6 +341,7 @@ class _DriveScreenState extends State<DriveScreen> {
                 ],
               ),
             ),
+            if (dest != null || s.nav.pendingQuery != null) _DestinationCard(nav: s.nav, here: here),
             _BottomPanel(monitor: m, onToggle: _toggle, onSettings: () => _openSettings(context)),
           ],
           ),
@@ -346,39 +374,17 @@ class _ZoomGated extends StatelessWidget {
 }
 
 /// Google Maps'dagi kabi ko'k nuqta; harakatlanayotganda yo'nalish strelkasi.
-class _MyLocationDot extends StatelessWidget {
-  const _MyLocationDot({required this.heading, required this.moving});
+/// "Men" belgisi: tanlangan mashina rasmi, harakat yo'nalishiga burilgan.
+class _CarMarker extends StatelessWidget {
+  const _CarMarker({required this.asset, required this.heading});
+  final String asset;
   final double? heading;
-  final bool moving;
 
   @override
   Widget build(BuildContext context) {
-    const blue = Color(0xFF1A73E8);
-    if (moving && heading != null) {
-      return Transform.rotate(
-        angle: heading! * math.pi / 180,
-        child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [BoxShadow(color: Colors.black38, blurRadius: 4)],
-          ),
-          margin: const EdgeInsets.all(8),
-          child: const Icon(Icons.navigation, color: blue, size: 32),
-        ),
-      );
-    }
-    return Center(
-      child: Container(
-        width: 22,
-        height: 22,
-        decoration: BoxDecoration(
-          color: blue,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 3),
-          boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4)],
-        ),
-      ),
+    return Transform.rotate(
+      angle: (heading ?? 0) * math.pi / 180,
+      child: Image.asset(asset, width: 60, height: 60, filterQuality: FilterQuality.medium),
     );
   }
 }
@@ -546,6 +552,49 @@ class _AlertCard extends StatelessWidget {
   }
 }
 
+/// Tashqi ilovadan (Telegram va b.) kelgan yoki tanlangan manzil.
+class _DestinationCard extends StatelessWidget {
+  const _DestinationCard({required this.nav, required this.here});
+  final NavState nav;
+  final LatLng? here;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = nav.destination;
+    String sub;
+    if (d == null) {
+      sub = "Manzil: ${nav.pendingQuery}";
+    } else if (here == null) {
+      sub = 'Joylashuvingiz aniqlanmoqda';
+    } else {
+      final km = const Distance().as(LengthUnit.Meter, here!, LatLng(d.lat!, d.lon!)) / 1000;
+      sub = "To'g'ri chiziq bo'yicha ${km < 10 ? km.toStringAsFixed(1) : km.round()} km";
+    }
+    return Container(
+      color: AppColors.panel,
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 6),
+      child: Row(
+        children: [
+          const Icon(Icons.location_on, color: AppColors.red, size: 30),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(d?.label ?? (d == null ? 'Manzil' : 'Yuborilgan lokatsiya'),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                Text(sub, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+              ],
+            ),
+          ),
+          IconButton(tooltip: 'Bekor qilish', onPressed: nav.clear, icon: const Icon(Icons.close)),
+        ],
+      ),
+    );
+  }
+}
+
 class _BottomPanel extends StatelessWidget {
   const _BottomPanel({required this.monitor, required this.onToggle, required this.onSettings});
   final DriveMonitor monitor;
@@ -635,34 +684,54 @@ class _SettingsSheetState extends State<_SettingsSheet> {
         children: [
           const Text('Sozlamalar', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 14),
-          DropdownButtonFormField<String>(
-            initialValue: s.store.vehicleId,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Transport'),
-            items: [
-              for (final v in vehicles) DropdownMenuItem(value: v.id, child: Text(v.name, overflow: TextOverflow.ellipsis)),
-            ],
-            onChanged: (v) async {
-              if (v == null) return;
-              await s.store.setVehicle(v);
-              if (mounted) setState(() {});
-            },
+          const Text('Mashinangiz', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text('${m.avatar.title}${m.avatar.models.isEmpty ? '' : ' (${m.avatar.models})'}',
+              style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 92,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final a in carAvatars)
+                  GestureDetector(
+                    onTap: () async {
+                      await s.store.setAvatar(a.id);
+                      m.refresh();
+                      if (mounted) setState(() {});
+                    },
+                    child: Container(
+                      width: 76,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF8E98A3),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: a.id == s.store.avatarId ? AppColors.amber : Colors.transparent,
+                          width: 3,
+                        ),
+                      ),
+                      child: Image.asset(a.asset, fit: BoxFit.contain),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: s.store.surfaceId,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: "Yo'l holati"),
-            items: [
-              for (final x in surfaces) DropdownMenuItem(value: x.id, child: Text(x.name, overflow: TextOverflow.ellipsis)),
-            ],
-            onChanged: (v) async {
-              if (v == null) return;
-              await s.store.setSurface(v);
-              if (mounted) setState(() {});
-            },
+          const SizedBox(height: 14),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              s.weather.current?.dangerous == true ? Icons.ac_unit : Icons.wb_sunny_outlined,
+              color: s.weather.current?.dangerous == true ? AppColors.amber : AppColors.muted,
+            ),
+            title: Text("Yo'l holati: ${s.weather.current?.label ?? 'aniqlanmoqda'}"),
+            subtitle: const Text(
+              "Ob-havoga qarab avtomatik aniqlanadi: muz, qor yoki yomg'ir bo'lsa xavfsiz tezlik kamayadi.",
+              style: TextStyle(fontSize: 12),
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             initialValue: s.store.radarMode,
             isExpanded: true,

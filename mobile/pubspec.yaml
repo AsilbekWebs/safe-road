@@ -18,6 +18,9 @@ dependencies:
   wakelock_plus: ^1.2.8
   flutter_map: ^8.2.0
   latlong2: ^0.9.1
+  http: ^1.2.2
+  app_links: ^6.3.2
+  yandex_maps_mapkit: ^4.45.0-beta
 
 dev_dependencies:
   flutter_test:
@@ -29,3 +32,4 @@ flutter:
   assets:
     - assets/radars.json
     - assets/voice/
+    - assets/avatars/

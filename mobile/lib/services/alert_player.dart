@@ -10,11 +10,18 @@ class AlertPlayer {
   bool _voice = false;
   DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// Ovozli xabarlar navbati: biri tugamay turib keyingisi boshlanmaydi
+  /// (masalan, "Yuz metrdan keyin radar", keyin "Tezlikni pasaytiring").
+  final List<String> _queue = [];
+  bool _playing = false;
+  DateTime _startedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
   bool get hasVoice => _voice;
 
   Future<void> init() async {
     // Ovozli xabar navigatsiya ovozi sifatida chalinadi: musiqa yoki navigator ovozi
     // vaqtincha pasayadi, telefon "jim" rejimida bo'lsa ham eshitiladi (media ovozi balandligida).
+    _clip.onPlayerComplete.listen((_) => _next());
     try {
       await _clip.setReleaseMode(ReleaseMode.stop);
       await _clip.setAudioContext(AudioContext(
@@ -64,7 +71,7 @@ class AlertPlayer {
   }
 
   /// Oldindan yozilgan o'zbekcha ovozli xabar: assets/voice/<name>.mp3
-  /// (radar, camera, radar100, camera100). Qurilmada o'zbek TTS bo'lmasa ham ishlaydi.
+  /// (radar, camera, radar100, camera100, slowdown, passed). Qurilmada o'zbek TTS bo'lmasa ham ishlaydi.
   /// Yozuvni ijro etib bo'lmasa, oddiy ogohlantirish [fallbackText] bilan chalinadi.
   Future<void> voice(String name, {String fallbackText = '', bool critical = false}) async {
     _last = DateTime.now();
@@ -73,13 +80,31 @@ class AlertPlayer {
       await Future<void>.delayed(const Duration(milliseconds: 150));
       await HapticFeedback.heavyImpact();
     }
+    // Yozuvlar 2 soniyadan qisqa: "tugadi" hodisasi kelmay qolsa, navbat qotib qolmasin.
+    if (_playing && DateTime.now().difference(_startedAt) > const Duration(seconds: 5)) _playing = false;
+    if (_queue.contains(name)) return;
+    if (_queue.length >= 3) _queue.removeAt(0);
+    _queue.add(name);
+    if (!_playing) await _next(fallbackText: fallbackText, critical: critical);
+  }
+
+  Future<void> _next({String fallbackText = '', bool critical = false}) async {
+    if (_queue.isEmpty) {
+      _playing = false;
+      return;
+    }
+    final name = _queue.removeAt(0);
+    _playing = true;
+    _startedAt = DateTime.now();
     try {
       await _clip.stop();
       await _clip.play(AssetSource('voice/$name.mp3'), volume: 1.0);
       debugPrint('SR voice $name ok');
     } catch (e) {
       debugPrint('SR voice $name error: $e');
+      _playing = false;
       await alert(fallbackText, critical: critical, force: true);
+      await _next();
     }
   }
 

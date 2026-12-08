@@ -15,6 +15,10 @@ class LocalStore {
 
   // ---- Haydash sozlamalari ----
   String get vehicleId => _p.getString('vehicle') ?? 'car';
+
+  /// Xaritadagi mashina rasmi (assets/avatars), fizika uchun transport turi ham shundan olinadi.
+  String get avatarId => _p.getString('avatar') ?? 'sedan_oq';
+  Future<void> setAvatar(String id) => _p.setString('avatar', id);
   String get surfaceId => _p.getString('surface') ?? 'dry';
   Future<void> setVehicle(String id) => _p.setString('vehicle', id);
   Future<void> setSurface(String id) => _p.setString('surface', id);

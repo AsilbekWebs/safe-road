@@ -57,6 +57,46 @@ else:
     s = s.replace("</manifest>", "    <queries>\n" + queries + "    </queries>\n</manifest>", 1)
 manifest.write_text(s, encoding="utf-8")
 
+# Telegram, WhatsApp va brauzerdan "xaritada ochish": geo:, google.navigation:, Google/Yandex xarita havolalari.
+links = """            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="geo"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="google.navigation"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="maps.google.com"/>
+                <data android:host="yandex.uz"/>
+                <data android:host="yandex.ru"/>
+                <data android:host="yandex.com"/>
+                <data android:pathPrefix="/maps"/>
+            </intent-filter>
+"""
+s = s.replace("        </activity>", links + "        </activity>", 1)
+manifest.write_text(s, encoding="utf-8")
+
+# Yandex MapKit: minSdk 26 va Google joylashuv xizmati.
+for name in ("build.gradle.kts", "build.gradle"):
+    g = android / "app" / name
+    if not g.exists():
+        continue
+    t = g.read_text(encoding="utf-8")
+    t = re.sub(r"minSdk(Version)?\s*=?\s*flutter\.minSdkVersion", "minSdk = 26" if name.endswith("kts") else "minSdkVersion 26", t)
+    dep = 'implementation("com.google.android.gms:play-services-location:21.3.0")' if name.endswith("kts") \
+        else "implementation 'com.google.android.gms:play-services-location:21.3.0'"
+    t += "\ndependencies {\n    " + dep + "\n}\n"
+    g.write_text(t, encoding="utf-8")
+
 for d in (ROOT / "ci/icons").iterdir():
     target = android / "app/src/main/res" / d.name
     target.mkdir(parents=True, exist_ok=True)

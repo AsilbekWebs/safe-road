@@ -9,10 +9,12 @@ import '../core/geo.dart';
 import '../core/physics.dart';
 import '../core/radar_tracker.dart';
 import '../core/speed_filter.dart';
+import '../data/avatars.dart';
 import '../data/local_store.dart';
 import '../data/models.dart';
 import '../data/radar_db.dart';
 import 'alert_player.dart';
+import 'weather_service.dart';
 
 enum AlertLevel { info, warn, danger }
 
@@ -22,10 +24,20 @@ enum AlertLevel { info, warn, danger }
 /// 3) haydovchi xaritada belgilagan xavfli joylarga yaqinlashganda ogohlantiriladi;
 /// 4) hodisalar va haydash bahosi safar yakunida ko'rsatiladi.
 class DriveMonitor extends ChangeNotifier {
-  DriveMonitor({required this.store, required this.alerts}) : hazards = store.hazards;
+  DriveMonitor({required this.store, required this.alerts, required this.weather}) : hazards = store.hazards;
 
   final LocalStore store;
   final AlertPlayer alerts;
+
+  /// Yo'l holati ob-havodan avtomatik aniqlanadi (haydovchi tanlamaydi).
+  final WeatherService weather;
+
+  /// Radar oldida shu tezlikdan oshsa "Tezlikni pasaytiring" deyiladi (aholi punktidagi cheklov).
+  static const double radarSpeedWarnKmh = 70;
+
+  final Set<int> _slowWarned = {};
+  String? _weatherWarned;
+  DateTime _lastSlowVoice = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Safar davomidagi kuzatuv (Androidda foreground service).
   StreamSubscription<Position>? _sub;
@@ -79,8 +91,9 @@ class DriveMonitor extends ChangeNotifier {
   int score = 100;
   final List<TripEventData> events = [];
 
-  Vehicle get vehicle => vehicleById(store.vehicleId);
-  Surface get surface => surfaceById(store.surfaceId);
+  CarAvatar get avatar => avatarById(store.avatarId);
+  Vehicle get vehicle => vehicleById(avatar.vehicle);
+  Surface get surface => surfaceById(weather.current?.surfaceId ?? 'dry');
   Duration get elapsed => startedAt == null ? Duration.zero : DateTime.now().difference(startedAt!);
 
   Future<bool> _ensurePermission() async {
@@ -130,6 +143,7 @@ class DriveMonitor extends ChangeNotifier {
   void _onPreview(Position p) {
     final prev = position;
     position = p;
+    weather.update(p.latitude, p.longitude);
     gpsAccuracy = p.accuracy;
     final v = _speedOf(p, prev);
     speedKmh = v * 3.6;
@@ -205,6 +219,9 @@ class DriveMonitor extends ChangeNotifier {
     return summary;
   }
 
+  /// Sozlama o'zgarganda (masalan, mashina rasmi) ekranni yangilash.
+  void refresh() => notifyListeners();
+
   /// Tashqaridan hodisa qo'shish (masalan, zarba aniqlanganda).
   void addEvent(String kind, String message) {
     final p = position;
@@ -253,11 +270,14 @@ class DriveMonitor extends ChangeNotifier {
     _radar.reset();
     radarKind = null;
     radarDistance = null;
+    _slowWarned.clear();
+    _weatherWarned = null;
   }
 
   void _onPosition(Position p) {
     final prev = position;
     position = p;
+    weather.update(p.latitude, p.longitude);
     gpsAccuracy = p.accuracy;
     final v = _speedOf(p, prev); // m/s
     speedKmh = v * 3.6;
@@ -341,7 +361,27 @@ class DriveMonitor extends ChangeNotifier {
     radarDistance = null;
     _radar.mode = store.radarMode;
     final hit = _radar.update(p.latitude, p.longitude, _heading, speedKmh / 3.6);
+    final passed = _radar.justPassed;
+    if (passed != null) {
+      debugPrint('SR radar passed');
+      alerts.voice('passed', fallbackText: 'Radardan chiqdingiz');
+      events.add(TripEventData(
+        kind: 'info',
+        message: passed.isRadar ? 'Radardan chiqdingiz' : 'Kameradan chiqdingiz',
+        happenedAt: DateTime.now(),
+        speedKmh: speedKmh,
+        latitude: _round6(p.latitude),
+        longitude: _round6(p.longitude),
+      ));
+    }
     if (hit != null) {
+      // Radar yaqin (250 m) va tezlik aholi punktidagi cheklovdan yuqori: "Tezlikni pasaytiring".
+      if (hit.distance <= 250 && speedKmh > radarSpeedWarnKmh + 3 && _slowWarned.add(hit.point.id)) {
+        debugPrint('SR radar slowdown v=${speedKmh.round()}');
+        alerts.voice('slowdown', fallbackText: 'Tezlikni pasaytiring', critical: true);
+        _record('radar-speed${hit.point.id}', 'warning', 'Radar oldida tezlik ${speedKmh.round()} km/soat', p,
+            radarSpeedWarnKmh);
+      }
       final kind = hit.point.isRadar ? 'Radar' : 'Kamera';
       radarKind = kind;
       radarDistance = hit.distance;
@@ -372,12 +412,32 @@ class DriveMonitor extends ChangeNotifier {
       }
     }
 
+    // 4) Ob-havo: muz, qor, kuchli yomg'ir yoki tuman — safar davomida bir marta aytiladi.
+    final w = weather.current;
+    if (w != null && w.warning != null && _weatherWarned != w.warning) {
+      _weatherWarned = w.warning;
+      alerts.alert(w.warning!, critical: w.dangerous, force: true);
+      events.add(TripEventData(kind: 'warning', message: w.warning!, happenedAt: DateTime.now(), speedKmh: speedKmh));
+    }
+    if (w != null && w.dangerous && lvl == AlertLevel.info && speedKmh > 1) {
+      lvl = AlertLevel.warn;
+      t = w.surfaceId == 'ice' ? "Yo'l muzlagan bo'lishi mumkin" : 'Qor: yo\'l sirpanchiq';
+      s = 'Tezlikni pasaytiring, keskin tormoz va burilishdan saqlaning.';
+    }
+
     level = lvl;
     title = t;
     subtitle = s;
     advisedKmh = adv;
-    if (lvl != AlertLevel.info) {
-      alerts.alert(t, critical: lvl == AlertLevel.danger);
+    if (lvl == AlertLevel.danger) {
+      // Xavfli burilish: "Tezlikni pasaytiring" (12 soniyada bir martadan ko'p emas).
+      final now = DateTime.now();
+      if (now.difference(_lastSlowVoice) > const Duration(seconds: 12)) {
+        _lastSlowVoice = now;
+        alerts.voice('slowdown', fallbackText: t, critical: true);
+      }
+    } else if (lvl == AlertLevel.warn) {
+      alerts.alert(t);
     }
   }
 

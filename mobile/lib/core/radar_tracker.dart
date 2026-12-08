@@ -52,6 +52,9 @@ class RadarTracker {
   /// Eng yaqin radar yoki kameragacha masofa (yo'nalishdan qat'i nazar), holat qatori uchun.
   double? nearestM;
 
+  /// Shu yangilanishda yonidan o'tib ketilgan (oldin aytilgan) radar: "Radardan chiqdingiz".
+  RadarPoint? justPassed;
+
   void reset() {
     _state.clear();
     nearestM = null;
@@ -62,6 +65,7 @@ class RadarTracker {
   RadarAlert? update(double lat, double lon, double? headingDeg, double speedMs) {
     _round++;
     nearestM = null;
+    justPassed = null;
     if (mode == 'off' || points.isEmpty) {
       _state.clear();
       return null;
@@ -86,6 +90,7 @@ class RadarTracker {
       // Yaqin kelib, endi uzoqlashyapmiz: yonidan o'tib ketildi.
       if (st.minD < 80 && d > st.minD + 15) {
         st.passed = true;
+        if (st.stage > 0) justPassed = p;
         continue;
       }
       if (d > (p.isRadar ? radarRangeM : cameraRangeM)) continue;
@@ -96,6 +101,7 @@ class RadarTracker {
         // Aytilgan radar orqada qoldi.
         if (st.stage > 0 && diff > 110 && d > 25) {
           st.passed = true;
+          justPassed = p;
           continue;
         }
       }

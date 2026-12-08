@@ -29,6 +29,7 @@ class Surface {
 
 const List<Vehicle> vehicles = [
   Vehicle('car', 'Yengil (Nexia, Cobalt)', 1.40, 0.55),
+  Vehicle('suv', 'Krossover (Tracker, Captiva)', 1.55, 0.68),
   Vehicle('mini', 'Mikroavtobus (Damas)', 1.26, 0.78),
   Vehicle('truck', 'Yuk (Isuzu NPR, yuklangan)', 1.66, 1.25),
   Vehicle('bus', 'Shahar avtobusi', 2.02, 1.15),
