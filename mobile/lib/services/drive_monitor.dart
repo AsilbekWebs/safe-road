@@ -36,6 +36,10 @@ class DriveMonitor extends ChangeNotifier {
   static const double radarSpeedWarnKmh = 70;
 
   final Set<int> _slowWarned = {};
+
+  /// Marshrutning joriy bo'lagidagi tezlik cheklovi (Yandex), navigatsiya paytida NavState yozadi.
+  double? routeSpeedLimitKmh;
+  DateTime _lastLimitVoice = DateTime.fromMillisecondsSinceEpoch(0);
   String? _weatherWarned;
   DateTime _lastSlowVoice = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -49,8 +53,39 @@ class DriveMonitor extends ChangeNotifier {
   final Map<String, DateTime> _cooldown = {};
 
   final RadarTracker _radar = RadarTracker();
-  List<RadarPoint> get radars => _radar.points;
-  set radars(List<RadarPoint> v) => _radar.points = v;
+  List<RadarPoint> _baseRadars = const [];
+
+  /// IIV ro'yxatidagi radarlar (xaritada ko'rsatiladi).
+  List<RadarPoint> get radars => _baseRadars;
+  set radars(List<RadarPoint> v) {
+    _baseRadars = v;
+    _radar.points = v;
+  }
+
+  /// Yandex marshrutidagi kameralar (tezlik cheklovi bilan) IIV ro'yxatiga qo'shiladi.
+  /// Ro'yxatdagi radarga 80 m dan yaqin bo'lsa, o'sha radarga tezlik cheklovi biriktiriladi.
+  void setRouteCameras(List<RadarPoint> cams) {
+    if (cams.isEmpty) {
+      _radar.points = _baseRadars;
+      return;
+    }
+    final merged = List<RadarPoint>.of(_baseRadars);
+    var nextId = 100000;
+    for (final c in cams) {
+      var matched = false;
+      for (var i = 0; i < merged.length; i++) {
+        final b = merged[i];
+        if ((b.lat - c.lat).abs() > 0.001 || (b.lon - c.lon).abs() > 0.0013) continue;
+        if (RadarTracker.distanceM(b.lat, b.lon, c.lat, c.lon) < 80) {
+          merged[i] = RadarPoint(b.id, b.lat, b.lon, b.isRadar, speedLimitKmh: c.speedLimitKmh ?? b.speedLimitKmh);
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) merged.add(RadarPoint(nextId++, c.lat, c.lon, c.isRadar, speedLimitKmh: c.speedLimitKmh));
+    }
+    _radar.points = merged;
+  }
 
   /// Haydovchi belgilagan xavfli joylar.
   List<HazardMark> hazards;
@@ -376,11 +411,12 @@ class DriveMonitor extends ChangeNotifier {
     }
     if (hit != null) {
       // Radar yaqin (250 m) va tezlik aholi punktidagi cheklovdan yuqori: "Tezlikni pasaytiring".
-      if (hit.distance <= 250 && speedKmh > radarSpeedWarnKmh + 3 && _slowWarned.add(hit.point.id)) {
+      final limit = (hit.point.speedLimitKmh ?? radarSpeedWarnKmh).toDouble();
+      if (hit.distance <= 250 && speedKmh > limit + 3 && _slowWarned.add(hit.point.id)) {
         debugPrint('SR radar slowdown v=${speedKmh.round()}');
         alerts.voice('slowdown', fallbackText: 'Tezlikni pasaytiring', critical: true);
-        _record('radar-speed${hit.point.id}', 'warning', 'Radar oldida tezlik ${speedKmh.round()} km/soat', p,
-            radarSpeedWarnKmh);
+        _record('radar-speed${hit.point.id}', 'warning',
+            'Radar oldida tezlik ${speedKmh.round()} km/soat (cheklov ${limit.round()})', p, limit);
       }
       final kind = hit.point.isRadar ? 'Radar' : 'Kamera';
       radarKind = kind;
@@ -412,7 +448,23 @@ class DriveMonitor extends ChangeNotifier {
       }
     }
 
-    // 4) Ob-havo: muz, qor, kuchli yomg'ir yoki tuman — safar davomida bir marta aytiladi.
+    // 4) Yo'ldagi tezlik cheklovi (Yandex marshruti): 10 km/soatdan oshsa "Tezlikni pasaytiring".
+    final lim = routeSpeedLimitKmh;
+    if (lim != null && speedKmh > lim + 10) {
+      if (lvl == AlertLevel.info) {
+        lvl = AlertLevel.warn;
+        t = 'Tezlik cheklovi ${lim.round()} km/soat';
+        s = 'Siz ${speedKmh.round()} km/soat bilan ketyapsiz. Tezlikni pasaytiring.';
+      }
+      final now = DateTime.now();
+      if (now.difference(_lastLimitVoice) > const Duration(seconds: 25)) {
+        _lastLimitVoice = now;
+        alerts.voice('slowdown', fallbackText: 'Tezlikni pasaytiring');
+        _record('speed-limit', 'warning', 'Tezlik ${speedKmh.round()} km/soat (cheklov ${lim.round()})', p, lim);
+      }
+    }
+
+    // 5) Ob-havo: muz, qor, kuchli yomg'ir yoki tuman — safar davomida bir marta aytiladi.
     final w = weather.current;
     if (w != null && w.warning != null && _weatherWarned != w.warning) {
       _weatherWarned = w.warning;

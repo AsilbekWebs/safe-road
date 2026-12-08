@@ -33,3 +33,4 @@ flutter:
     - assets/radars.json
     - assets/voice/
     - assets/avatars/
+    - assets/map/

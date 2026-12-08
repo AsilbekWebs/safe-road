@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:yandex_maps_mapkit/init.dart' as ymk;
 
 import 'data/local_store.dart';
 import 'data/radar_db.dart';
+import 'map/yandex_api.dart';
 import 'screens/home_shell.dart';
 import 'services/alert_player.dart';
 import 'services/app_scope.dart';
@@ -13,12 +15,16 @@ import 'widgets/common.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (yandexEnabled) {
+    // Yandex xaritasi, probka, qidiruv va marshrut (o'zbek tilida).
+    await ymk.initMapkit(apiKey: mapkitApiKey, locale: 'uz_UZ');
+  }
   final store = await LocalStore.open();
   final alerts = AlertPlayer();
   await alerts.init();
   final crash = CrashDetector()..thresholdG = store.crashThresholdG;
   final weather = WeatherService();
-  final nav = NavState();
+  final nav = NavState(alerts: alerts);
   final monitor = DriveMonitor(store: store, alerts: alerts, weather: weather)..radars = await RadarDb.load();
   final services = AppServices(
     store: store,
@@ -28,6 +34,7 @@ Future<void> main() async {
     weather: weather,
     nav: nav,
   );
+  nav.attach(monitor);
   runApp(AppScope(services: services, child: const SafeRoadApp()));
   // Telegram va boshqa ilovalardan kelgan lokatsiya havolalari.
   nav.listenForLinks();

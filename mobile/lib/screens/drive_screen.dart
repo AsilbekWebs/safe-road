@@ -13,6 +13,10 @@ import '../services/app_scope.dart';
 import '../services/drive_monitor.dart';
 import '../services/nav_state.dart';
 import '../data/avatars.dart';
+import '../map/yandex_api.dart';
+import '../map/yandex_drive_map.dart';
+import '../nav/models.dart';
+import 'nav_widgets.dart';
 import '../widgets/common.dart';
 
 /// Toshkent markazi: joylashuv hali aniqlanmaganda xarita shu yerdan ochiladi.
@@ -34,7 +38,18 @@ class _DriveScreenState extends State<DriveScreen> {
   bool _centeredOnce = false;
   Timer? _clock;
   DriveMonitor? _monitor;
+  NavState? _nav;
   List<Marker>? _radarMarkers;
+
+  // Yandex xaritasi
+  final YandexMapController _ymap = YandexMapController();
+  bool _traffic = true;
+  int? _trafficLevel;
+  Object? _shownRoutes;
+  int _shownSelected = -1;
+  Object? _shownPlaces;
+  Object? _shownDest;
+  int _hiddenSeg = -1;
 
   @override
   void didChangeDependencies() {
@@ -43,6 +58,9 @@ class _DriveScreenState extends State<DriveScreen> {
     final m = AppScope.of(context).monitor;
     _monitor = m;
     m.addListener(_onMonitor);
+    final nav = AppScope.of(context).nav;
+    _nav = nav;
+    nav.addListener(_onNav);
     // Ilova ochilishi bilan joylashuvga ruxsat so'raladi va xaritada turgan joy ko'rsatiladi.
     WidgetsBinding.instance.addPostFrameCallback((_) => m.showLocation());
   }
@@ -50,6 +68,7 @@ class _DriveScreenState extends State<DriveScreen> {
   @override
   void dispose() {
     _monitor?.removeListener(_onMonitor);
+    _nav?.removeListener(_onNav);
     _clock?.cancel();
     super.dispose();
   }
@@ -78,8 +97,95 @@ class _DriveScreenState extends State<DriveScreen> {
     }
   }
 
+  /// Marshrut, qidiruv natijalari va manzilni Yandex xaritasiga uzatish.
+  void _onNav() {
+    final nav = _nav;
+    if (nav == null || !yandexEnabled) return;
+    if (!identical(_shownRoutes, nav.routes) || _shownSelected != nav.selected) {
+      _shownRoutes = nav.routes;
+      _shownSelected = nav.selected;
+      _hiddenSeg = -1;
+      _ymap.showRoutes(nav.routes, nav.selected);
+      if (nav.routes.isNotEmpty && !nav.navigating) _ymap.fitPoints(nav.routes[nav.selected].points);
+    }
+    if (!identical(_shownPlaces, nav.places)) {
+      _shownPlaces = nav.places;
+      _ymap.showPlaces(nav.places);
+    }
+    final d = nav.destination;
+    if (!identical(_shownDest, d)) {
+      _shownDest = d;
+      _ymap.setDestination(d == null ? null : GeoPoint(d.lat!, d.lon!));
+    }
+    final seg = nav.guide?.segmentIndex ?? -1;
+    if (nav.navigating && seg > _hiddenSeg) {
+      _hiddenSeg = seg;
+      _ymap.hidePassed(seg);
+    }
+  }
+
+  void _openSearch([String? query]) {
+    final nav = AppScope.of(context).nav;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SearchSheet(nav: nav, initialQuery: query),
+    );
+  }
+
+  Future<void> _go() async {
+    final s = AppScope.of(context);
+    s.nav.clearPlaces();
+    s.nav.startNavigation();
+    if (!s.monitor.running) await _toggle();
+    if (mounted) setState(() => _follow = true);
+    _ymap.recenter();
+  }
+
+  Future<void> _stopNav() async {
+    final s = AppScope.of(context);
+    s.nav.clear();
+    if (s.monitor.running) await _toggle();
+  }
+
+  /// Xaritada uzoq bosilganda: shu joyga borish yoki xavfli joy deb belgilash.
+  Future<void> _longTap(GeoPoint p) async {
+    final s = AppScope.of(context);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.navigation),
+              title: const Text("Bu yerga yo'l"),
+              onTap: () => Navigator.pop(ctx, 'go'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.warning_amber_rounded, color: AppColors.amber),
+              title: const Text('Xavfli joy deb belgilash'),
+              onTap: () => Navigator.pop(ctx, 'hazard'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'go') {
+      s.nav.choosePlace(Place(name: 'Tanlangan joy', point: p));
+    } else if (choice == 'hazard') {
+      await _markHazard(LatLng(p.lat, p.lon));
+    }
+  }
+
   void _recenter() {
     setState(() => _follow = true);
+    if (yandexEnabled) {
+      _ymap.recenter();
+      return;
+    }
     final p = _monitor?.position;
     if (p != null && _mapReady) {
       _map.move(LatLng(p.latitude, p.longitude), math.max(_map.camera.zoom, 16));
@@ -187,6 +293,25 @@ class _DriveScreenState extends State<DriveScreen> {
             Expanded(
               child: Stack(
                 children: [
+                  if (yandexEnabled)
+                    YandexDriveMap(
+                      monitor: m,
+                      controller: _ymap,
+                      follow: _follow,
+                      navigating: s.nav.navigating,
+                      showTraffic: _traffic,
+                      onFollowChanged: (v) {
+                        if (_follow != v && mounted) setState(() => _follow = v);
+                      },
+                      onLongTap: _longTap,
+                      onTrafficLevel: (lv) {
+                        if (_trafficLevel != lv && mounted) setState(() => _trafficLevel = lv);
+                      },
+                      onRouteTap: s.nav.selectRoute,
+                      onPlaceTap: (pl) => s.nav.choosePlace(pl),
+                      onHazardTap: _hazardTapped,
+                    )
+                  else
                   FlutterMap(
                     mapController: _map,
                     options: MapOptions(
@@ -286,7 +411,15 @@ class _DriveScreenState extends State<DriveScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _AlertCard(level: m.level, title: m.title, subtitle: m.subtitle),
+                          if (s.nav.navigating && s.nav.guide != null) ...[
+                            ManeuverBanner(state: s.nav.guide!),
+                            const SizedBox(height: 6),
+                          ] else if (yandexEnabled && !s.nav.navigating && s.nav.routes.isEmpty && !s.nav.loadingRoute) ...[
+                            SearchBarPanel(onOpen: _openSearch),
+                            const SizedBox(height: 6),
+                          ],
+                          if (!yandexEnabled || m.level != AlertLevel.info)
+                            _AlertCard(level: m.level, title: m.title, subtitle: m.subtitle),
                           if (m.radarKind != null) ...[
                             const SizedBox(height: 6),
                             _RadarBadge(kind: m.radarKind!, distance: m.radarDistance!, isRadar: m.radarIsRadar),
@@ -308,6 +441,14 @@ class _DriveScreenState extends State<DriveScreen> {
                     bottom: 30,
                     child: Column(
                       children: [
+                        if (yandexEnabled) ...[
+                          TrafficButton(
+                            on: _traffic,
+                            level: _trafficLevel,
+                            onTap: () => setState(() => _traffic = !_traffic),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
                         _MapButton(
                           icon: Icons.add_location_alt_outlined,
                           tooltip: 'Xavfli joyni belgilash',
@@ -330,7 +471,15 @@ class _DriveScreenState extends State<DriveScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        _SpeedBox(speedKmh: m.speedKmh, hot: m.advisedKmh != null && m.speedKmh > m.advisedKmh! + 3),
+                        _SpeedBox(
+                          speedKmh: m.speedKmh,
+                          hot: (m.advisedKmh != null && m.speedKmh > m.advisedKmh! + 3) ||
+                              (m.routeSpeedLimitKmh != null && m.speedKmh > m.routeSpeedLimitKmh! + 10),
+                        ),
+                        if (s.nav.navigating && m.routeSpeedLimitKmh != null) ...[
+                          const SizedBox(width: 8),
+                          SpeedSign(value: m.routeSpeedLimitKmh!.round(), size: 56),
+                        ],
                         if (m.advisedKmh != null) ...[
                           const SizedBox(width: 8),
                           SpeedSign(value: m.advisedKmh, size: 64, pulse: m.speedKmh > m.advisedKmh! + 3),
@@ -341,8 +490,14 @@ class _DriveScreenState extends State<DriveScreen> {
                 ],
               ),
             ),
-            if (dest != null || s.nav.pendingQuery != null) _DestinationCard(nav: s.nav, here: here),
-            _BottomPanel(monitor: m, onToggle: _toggle, onSettings: () => _openSettings(context)),
+            if (s.nav.navigating)
+              NavBottomBar(state: s.nav.guide, onStop: _stopNav, onSearch: () => _openSearch('АЗС'))
+            else if (yandexEnabled && (s.nav.routes.isNotEmpty || s.nav.loadingRoute || s.nav.routeError != null))
+              RoutePanel(nav: s.nav, onGo: _go)
+            else if (dest != null || s.nav.pendingQuery != null)
+              _DestinationCard(nav: s.nav, here: here),
+            if (!s.nav.navigating && !(yandexEnabled && (s.nav.routes.isNotEmpty || s.nav.loadingRoute)))
+              _BottomPanel(monitor: m, onToggle: _toggle, onSettings: () => _openSettings(context)),
           ],
           ),
         );
@@ -762,6 +917,14 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             'Eshitilmasa, telefonning media ovozini (musiqa ovozini) baland qiling.',
             style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
+          if (!yandexEnabled)
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Text(
+                "Probka, qidiruv va marshrut Yandex xaritasi kaliti qo'shilgach ishlaydi.",
+                style: TextStyle(color: AppColors.muted, fontSize: 12),
+              ),
+            ),
           const SizedBox(height: 18),
           Text(m.running ? 'Joriy safar' : 'Oxirgi safar', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),

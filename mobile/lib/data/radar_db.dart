@@ -4,11 +4,14 @@ import 'package:flutter/services.dart' show rootBundle;
 
 /// Statsionar radar yoki kamera (IIV ro'yxati, assets/radars.json).
 class RadarPoint {
-  const RadarPoint(this.id, this.lat, this.lon, this.isRadar);
+  const RadarPoint(this.id, this.lat, this.lon, this.isRadar, {this.speedLimitKmh});
   final int id;
   final double lat;
   final double lon;
   final bool isRadar;
+
+  /// Tezlik cheklovi (Yandex marshrutidagi kameralar uchun ma'lum), bo'lmasa null.
+  final int? speedLimitKmh;
 }
 
 /// Radarlar ilova ichida saqlanadi: internet bo'lmasa ham ishlaydi.
