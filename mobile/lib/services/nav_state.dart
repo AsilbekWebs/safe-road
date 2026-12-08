@@ -41,6 +41,9 @@ class NavState extends ChangeNotifier {
   DateTime _lastReroute = DateTime.fromMillisecondsSinceEpoch(0);
   final Set<String> _announced = {};
 
+  /// Oldindagi yo'l xavfi (asfaltsiz yo'l, notekislik, temir yo'l) — ekranda ko'rsatiladi.
+  String? hazardAhead;
+
   StreamSubscription<Uri>? _sub;
   String? _lastLink;
 
@@ -175,6 +178,7 @@ class NavState extends ChangeNotifier {
 
   void stopNavigation() {
     navigating = false;
+    hazardAhead = null;
     _guide = null;
     guide = null;
     _monitor?.routeSpeedLimitKmh = null;
@@ -210,6 +214,19 @@ class NavState extends ChangeNotifier {
       _lastReroute = DateTime.now();
       alerts.alert('Marshrut qayta hisoblanmoqda', force: true);
       buildRoutes();
+    }
+    // Yo'l xavflari: 300 m qolganda bir marta aytiladi.
+    hazardAhead = null;
+    final r = route;
+    if (r != null) {
+      for (final h in r.hazards) {
+        final d = g.cumAt(h.pointIndex) - st.alongM;
+        if (d < -20) continue;
+        if (d > 300) break;
+        hazardAhead = '${h.text} (${d.round()} m)';
+        if (_announced.add('hz-${h.kind}-${h.pointIndex}')) alerts.alert(h.text, force: true);
+        break;
+      }
     }
     final next = st.next;
     final nd = st.nextDistanceM;

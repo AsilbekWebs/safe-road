@@ -418,6 +418,10 @@ class _DriveScreenState extends State<DriveScreen> {
                           if (s.nav.navigating && s.nav.guide != null) ...[
                             ManeuverBanner(state: s.nav.guide!),
                             const SizedBox(height: 6),
+                            if (s.nav.hazardAhead != null) ...[
+                              _Chip(text: s.nav.hazardAhead!, color: const Color(0xFFB45309)),
+                              const SizedBox(height: 6),
+                            ],
                           ] else if (yandexEnabled && !s.nav.navigating && s.nav.routes.isEmpty && !s.nav.loadingRoute) ...[
                             SearchBarPanel(onOpen: _openSearch),
                             const SizedBox(height: 6),

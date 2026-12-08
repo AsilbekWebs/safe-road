@@ -42,6 +42,14 @@ class RouteCamera {
   final int? speedLimitKmh;
 }
 
+/// Marshrutdagi xavfli joy (Yandex ma'lumoti): asfaltsiz yoki yomon yo'l, sun'iy notekislik, temir yo'l kesishmasi.
+class RouteHazard {
+  const RouteHazard({required this.pointIndex, required this.kind, required this.text});
+  final int pointIndex;
+  final String kind;
+  final String text;
+}
+
 class RouteOption {
   const RouteOption({
     required this.points,
@@ -51,6 +59,7 @@ class RouteOption {
     this.maneuvers = const [],
     this.cameras = const [],
     this.speedLimits = const [],
+    this.hazards = const [],
   });
 
   final List<GeoPoint> points;
@@ -62,6 +71,8 @@ class RouteOption {
 
   /// Har bir chiziq bo'lagi uchun tezlik cheklovi (km/soat), noma'lum bo'lsa null.
   final List<double?> speedLimits;
+
+  final List<RouteHazard> hazards;
 
   double get bestTimeS => timeWithTrafficS ?? timeS;
 }

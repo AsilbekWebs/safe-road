@@ -14,6 +14,7 @@ class GuideState {
     this.speedLimitKmh,
     required this.arrived,
     required this.segmentIndex,
+    this.alongM = 0,
   });
 
   final double remainingM;
@@ -24,6 +25,9 @@ class GuideState {
   final double? speedLimitKmh;
   final bool arrived;
   final int segmentIndex;
+
+  /// Marshrut boshidan bosib o'tilgan masofa, m.
+  final double alongM;
 }
 
 class NavigationGuide {
@@ -35,6 +39,9 @@ class NavigationGuide {
   int _offCount = 0;
 
   double get totalM => _cum.isEmpty ? 0 : _cum.last;
+
+  /// Marshrut boshidan [pointIndex] nuqtagacha masofa, m.
+  double cumAt(int pointIndex) => _cum.isEmpty ? 0 : _cum[pointIndex.clamp(0, _cum.length - 1)];
 
   static List<double> _cumulative(List<GeoPoint> pts) {
     final out = <double>[0];
@@ -103,6 +110,7 @@ class NavigationGuide {
       speedLimitKmh: limit,
       arrived: remaining < 30,
       segmentIndex: bestSeg,
+      alongM: along,
     );
   }
 

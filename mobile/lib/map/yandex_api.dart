@@ -148,6 +148,18 @@ class YandexApi {
         speedLimitKmh: lim?.round(),
       ));
     }
+    final hazards = <RouteHazard>[
+      for (final rr in r.ruggedRoads)
+        RouteHazard(
+          pointIndex: rr.position.begin.segmentIndex,
+          kind: rr.unpaved ? 'unpaved' : 'poor_road',
+          text: rr.unpaved ? "Oldinda asfaltsiz (toshli) yo'l, sekinlang" : "Oldinda yo'l yomon holatda, sekinlang",
+        ),
+      for (final b in r.speedBumps)
+        RouteHazard(pointIndex: b.position.segmentIndex, kind: 'speed_bump', text: "Oldinda sun'iy notekislik"),
+      for (final c in r.railwayCrossings)
+        RouteHazard(pointIndex: c.position.segmentIndex, kind: 'railway', text: "Oldinda temir yo'l kesishmasi"),
+    ]..sort((a, b) => a.pointIndex.compareTo(b.pointIndex));
     final limits = r.speedLimits.map(_kmh).toList();
     if (r.speedLimits.isNotEmpty) {
       debugPrint('SR route limits sample: ${r.speedLimits.where((x) => x != null).take(5).toList()} cameras=${cameras.length}');
@@ -160,6 +172,7 @@ class YandexApi {
       maneuvers: maneuvers,
       cameras: cameras,
       speedLimits: limits,
+      hazards: hazards,
     );
   }
 
