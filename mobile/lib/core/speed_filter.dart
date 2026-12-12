@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'radar_tracker.dart';
+import 'road_graph.dart';
 
 /// GPS tezligini tozalaydi: joyida turganda shovqin "5 km/soat" ko'rsatmasligi uchun.
 ///
@@ -48,7 +48,7 @@ class SpeedFilter {
         _calc = 0;
       } else {
         final dt = time.difference(t0).inMilliseconds / 1000.0;
-        final d = RadarTracker.distanceM(_aLat!, _aLon!, lat, lon);
+        final d = haversineM(_aLat!, _aLon!, lat, lon);
         if (dt > 0.3 && d >= math.max(5.0, accuracy)) {
           _calc = d / dt;
           _aLat = lat;

@@ -18,7 +18,7 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   bool _crashHooked = false;
 
-  static const _titles = ['Haydash', 'Burilishda xavfsiz tezlik', 'Charchoqni tekshirish', 'Vaziyatli kazuslar', 'Avariyada SOS'];
+  static const _titles = ["Yo'l", 'Burilishda xavfsiz tezlik', 'Charchoqni tekshirish', 'Vaziyatli kazuslar', 'Avariyada SOS'];
 
   @override
   void didChangeDependencies() {
@@ -51,7 +51,7 @@ class _HomeShellState extends State<HomeShell> {
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.speed), label: 'Haydash'),
+          NavigationDestination(icon: Icon(Icons.route), label: "Yo'l"),
           NavigationDestination(icon: Icon(Icons.turn_right), label: 'Burilish'),
           NavigationDestination(icon: Icon(Icons.visibility), label: 'Charchoq'),
           NavigationDestination(icon: Icon(Icons.menu_book), label: "O'rganish"),

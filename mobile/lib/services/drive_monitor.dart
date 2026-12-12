@@ -5,118 +5,128 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../core/curve_announcer.dart';
+import '../core/curve_detector.dart';
 import '../core/geo.dart';
 import '../core/physics.dart';
-import '../core/radar_tracker.dart';
+import '../core/road_graph.dart';
+import '../core/road_info.dart';
 import '../core/speed_filter.dart';
 import '../data/avatars.dart';
 import '../data/local_store.dart';
 import '../data/models.dart';
-import '../data/radar_db.dart';
 import 'alert_player.dart';
+import 'elevation_service.dart';
+import 'road_service.dart';
 import 'weather_service.dart';
 
 enum AlertLevel { info, warn, danger }
 
-/// Haydash paytidagi asosiy mantiq (hammasi telefonda, internet va hisobsiz):
-/// 1) GPS izidan joriy burilish radiusi topiladi va xavfsiz tezlik bilan solishtiriladi;
-/// 2) statsionar radar va kameralar ovoz bilan oldindan aytiladi;
-/// 3) haydovchi xaritada belgilagan xavfli joylarga yaqinlashganda ogohlantiriladi;
+/// Oldindagi yo'l: burilishlar, yo'l turi va qoplamasi (xaritada va kartada ko'rsatiladi).
+class AheadState {
+  AheadState({
+    required this.pts,
+    required this.path,
+    required this.curves,
+    required this.length,
+    required this.roadTitle,
+    required this.roadType,
+    required this.surfaceKind,
+    required this.surfaceLabel,
+    required this.maxSpeed,
+    required this.lanes,
+    required this.roundaboutAtM,
+    required this.bridgeAtM,
+    required this.unpavedAtM,
+    required this.unpavedKind,
+    required this.unpavedLat,
+    required this.unpavedLon,
+    required this.proj,
+  });
+
+  /// Har 5 m dagi nuqtalar (mahalliy metr koordinatada), 0 — mashina.
+  final List<XY> pts;
+
+  /// Xaritadagi chiziq uchun.
+  final List<LatLng> path;
+  final List<CurveView> curves;
+  final double length;
+  final String roadTitle;
+  final String roadType;
+  final SurfaceKind surfaceKind;
+  final String surfaceLabel;
+  final int? maxSpeed;
+  final int? lanes;
+  final double? roundaboutAtM;
+  final double? bridgeAtM;
+  final double? unpavedAtM;
+  final SurfaceKind? unpavedKind;
+  final double? unpavedLat;
+  final double? unpavedLon;
+  final Projection proj;
+
+  LatLng latLngAt(double m) {
+    if (pts.isEmpty) return const LatLng(0, 0);
+    final i = (m / CurveDetector.step).round().clamp(0, pts.length - 1);
+    return LatLng(proj.latOf(pts[i]), proj.lonOf(pts[i]));
+  }
+
+  List<LatLng> slice(double fromM, double toM) {
+    if (pts.isEmpty) return const [];
+    final a = (fromM / CurveDetector.step).floor().clamp(0, pts.length - 1);
+    final b = (toM / CurveDetector.step).ceil().clamp(0, pts.length - 1);
+    return [for (var i = a; i <= b; i++) LatLng(proj.latOf(pts[i]), proj.lonOf(pts[i]))];
+  }
+}
+
+/// Haydash paytidagi asosiy mantiq:
+/// 1) internetdan (OpenStreetMap) olingan yo'l geometriyasi bo'yicha oldindagi 2 km dagi burilishlar
+///    topiladi, har biri uchun xavfsiz tezlik hisoblanadi va oldindan ovoz bilan aytiladi;
+/// 2) yo'l turi, qoplamasi, aylanma harakat, pastlik oldindan aytiladi;
+/// 3) yo'l ma'lumoti bo'lmasa ham GPS izidan joriy burilish radiusi kuzatiladi;
 /// 4) hodisalar va haydash bahosi safar yakunida ko'rsatiladi.
 class DriveMonitor extends ChangeNotifier {
-  DriveMonitor({required this.store, required this.alerts, required this.weather}) : hazards = store.hazards;
+  DriveMonitor({required this.store, required this.alerts, required this.weather, required this.road});
 
   final LocalStore store;
   final AlertPlayer alerts;
-
-  /// Yo'l holati ob-havodan avtomatik aniqlanadi (haydovchi tanlamaydi).
   final WeatherService weather;
+  final RoadService road;
+  final ElevationService _elevation = ElevationService();
 
-  /// Radar oldida shu tezlikdan oshsa "Tezlikni pasaytiring" deyiladi (aholi punktidagi cheklov).
-  static const double radarSpeedWarnKmh = 70;
-
-  final Set<int> _slowWarned = {};
-
-  /// Marshrutning joriy bo'lagidagi tezlik cheklovi (Yandex), navigatsiya paytida NavState yozadi.
-  double? routeSpeedLimitKmh;
-  DateTime _lastLimitVoice = DateTime.fromMillisecondsSinceEpoch(0);
-  String? _weatherWarned;
-  DateTime _lastSlowVoice = DateTime.fromMillisecondsSinceEpoch(0);
-
-  /// Safar davomidagi kuzatuv (Androidda foreground service).
   StreamSubscription<Position>? _sub;
-
-  /// Safar boshlanmaganda ham xaritada joylashuvni ko'rsatish uchun.
   StreamSubscription<Position>? _preview;
 
   final CurvatureEstimator _curvature = CurvatureEstimator();
+  final SpeedFilter _speed = SpeedFilter();
+  final CurveAnnouncer _announcer = CurveAnnouncer();
   final Map<String, DateTime> _cooldown = {};
-
-  final RadarTracker _radar = RadarTracker();
-  List<RadarPoint> _baseRadars = const [];
-
-  /// IIV ro'yxatidagi radarlar (xaritada ko'rsatiladi).
-  List<RadarPoint> get radars => _baseRadars;
-  set radars(List<RadarPoint> v) {
-    _baseRadars = v;
-    _radar.points = v;
-  }
-
-  /// Yandex marshrutidagi kameralar (tezlik cheklovi bilan) IIV ro'yxatiga qo'shiladi.
-  /// Ro'yxatdagi radarga 80 m dan yaqin bo'lsa, o'sha radarga tezlik cheklovi biriktiriladi.
-  void setRouteCameras(List<RadarPoint> cams) {
-    if (cams.isEmpty) {
-      _radar.points = _baseRadars;
-      return;
-    }
-    final merged = List<RadarPoint>.of(_baseRadars);
-    var nextId = 100000;
-    for (final c in cams) {
-      var matched = false;
-      for (var i = 0; i < merged.length; i++) {
-        final b = merged[i];
-        if ((b.lat - c.lat).abs() > 0.001 || (b.lon - c.lon).abs() > 0.0013) continue;
-        if (RadarTracker.distanceM(b.lat, b.lon, c.lat, c.lon) < 80) {
-          merged[i] = RadarPoint(b.id, b.lat, b.lon, b.isRadar, speedLimitKmh: c.speedLimitKmh ?? b.speedLimitKmh);
-          matched = true;
-          break;
-        }
-      }
-      if (!matched) merged.add(RadarPoint(nextId++, c.lat, c.lon, c.isRadar, speedLimitKmh: c.speedLimitKmh));
-    }
-    _radar.points = merged;
-  }
-
-  /// Haydovchi belgilagan xavfli joylar.
-  List<HazardMark> hazards;
-  final Map<int, double> _hazardDist = {};
-  final Set<int> _hazardWarned = {};
-
-  /// Safar izi (xaritada chiziq).
-  final List<LatLng> trail = [];
+  final Set<String> _eventSaid = {};
 
   Position? _headingFrom;
-  double? _heading; // gradus, shimoldan soat yo'nalishida
-  final SpeedFilter _speed = SpeedFilter();
+  double? _heading;
+  RoadMatch? _match;
+  int _lost = 0;
 
-  String? radarKind; // 'Radar' yoki 'Kamera', oldinda bo'lsa
-  double? radarDistance;
-  bool radarIsRadar = false;
   bool running = false;
   String? error;
   Position? position;
   double speedKmh = 0;
-  double? curveRadius;
-  int? advisedKmh;
-  AlertLevel level = AlertLevel.info;
-  String title = 'Haydash boshlanmagan';
-  String subtitle = "Pastdagi sariq tugmani bosing: radar, kamera va burilishlar ovoz bilan aytiladi.";
-
-  /// Holat qatori uchun: GPS aniqligi (m), yo'nalish, eng yaqin radar/kamera (m).
   double? gpsAccuracy;
-  double? get heading => _heading;
-  bool get headingKnown => _heading != null;
-  double? get nearestRadarM => _radar.nearestM;
+  double? traceRadius;
+
+  AheadState? ahead;
+  CurveView? nextCurve;
+  CurveView? currentCurve;
+  GradeInfo? grade;
+  double? _gradeAtTrip;
+  Position? _gradeFrom;
+  bool _gradeLoading = false;
+  DateTime _gradeRetry = DateTime.fromMillisecondsSinceEpoch(0);
+
+  AlertLevel level = AlertLevel.info;
+  String title = '';
+  String subtitle = '';
 
   DateTime? startedAt;
   double distanceM = 0;
@@ -124,11 +134,18 @@ class DriveMonitor extends ChangeNotifier {
   int warnings = 0;
   int dangerous = 0;
   int score = 100;
+  int curvesPassed = 0;
   final List<TripEventData> events = [];
+  String? _weatherWarned;
+  DateTime _lastSlowVoice = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastLog = DateTime.fromMillisecondsSinceEpoch(0);
+  final Set<String> _passed = {};
 
+  double? get heading => _heading;
   CarAvatar get avatar => avatarById(store.avatarId);
   Vehicle get vehicle => vehicleById(avatar.vehicle);
-  Surface get surface => surfaceById(weather.current?.surfaceId ?? 'dry');
+  String get weatherSurfaceId => weather.current?.surfaceId ?? 'dry';
+  Surface get surface => effectiveSurface(ahead?.surfaceKind ?? SurfaceKind.paved, weatherSurfaceId);
   Duration get elapsed => startedAt == null ? Duration.zero : DateTime.now().difference(startedAt!);
 
   Future<bool> _ensurePermission() async {
@@ -153,7 +170,7 @@ class DriveMonitor extends ChangeNotifier {
     return true;
   }
 
-  /// Xaritada turgan joyni ko'rsatish (safar boshlanmagan bo'lsa ham). Ilova ochilganda chaqiriladi.
+  /// Ilova ochilganda: xaritada turgan joy va oldindagi yo'l (safar boshlanmagan bo'lsa ham, ovozsiz).
   Future<void> showLocation() async {
     if (running || _preview != null) return;
     if (!await _ensurePermission()) {
@@ -163,28 +180,18 @@ class DriveMonitor extends ChangeNotifier {
     if (position == null) {
       try {
         position = await Geolocator.getLastKnownPosition();
+        final p = position;
+        if (p != null) road.ensure(p.latitude, p.longitude, null);
       } catch (_) {}
       notifyListeners();
     }
     if (running || _preview != null) return;
     _preview = Geolocator.getPositionStream(
       locationSettings: const LocationSettings(accuracy: LocationAccuracy.best, distanceFilter: 0),
-    ).listen(_onPreview, onError: (Object e) {
+    ).listen((p) => _onFix(p, trip: false), onError: (Object e) {
       error = 'GPS xatosi: $e';
       notifyListeners();
     });
-  }
-
-  void _onPreview(Position p) {
-    final prev = position;
-    position = p;
-    weather.update(p.latitude, p.longitude);
-    gpsAccuracy = p.accuracy;
-    final v = _speedOf(p, prev);
-    speedKmh = v * 3.6;
-    _updateHeading(p, v);
-    error = null;
-    notifyListeners();
   }
 
   Future<bool> start() async {
@@ -197,11 +204,7 @@ class DriveMonitor extends ChangeNotifier {
     _resetTrip();
     running = true;
     startedAt = DateTime.now();
-    level = AlertLevel.info;
-    title = 'GPS signali kutilmoqda';
-    subtitle = 'Bir necha soniya kuting.';
-    // Androidda kuzatuv "foreground service" sifatida ishlaydi: ekran o'chsa yoki boshqa ilova
-    // (masalan, navigator) ochilsa ham GPS va ovozli ogohlantirishlar to'xtamaydi.
+    // Androidda kuzatuv "foreground service": ekran o'chsa yoki boshqa ilova ochilsa ham ishlaydi.
     final LocationSettings settings = defaultTargetPlatform == TargetPlatform.android
         ? AndroidSettings(
             accuracy: LocationAccuracy.bestForNavigation,
@@ -209,14 +212,15 @@ class DriveMonitor extends ChangeNotifier {
             intervalDuration: const Duration(seconds: 1),
             foregroundNotificationConfig: const ForegroundNotificationConfig(
               notificationTitle: 'Safe Road ishlayapti',
-              notificationText: 'Radar, kamera va burilishlar kuzatilmoqda',
+              notificationText: 'Oldindagi burilishlar kuzatilmoqda',
               notificationChannelName: 'Haydash rejimi',
               enableWakeLock: true,
               setOngoing: true,
             ),
           )
         : const LocationSettings(accuracy: LocationAccuracy.bestForNavigation, distanceFilter: 0);
-    _sub = Geolocator.getPositionStream(locationSettings: settings).listen(_onPosition, onError: (Object e) {
+    _sub = Geolocator.getPositionStream(locationSettings: settings).listen((p) => _onFix(p, trip: true),
+        onError: (Object e) {
       error = 'GPS xatosi: $e';
       notifyListeners();
     });
@@ -232,7 +236,7 @@ class DriveMonitor extends ChangeNotifier {
     final end = DateTime.now();
     final summary = TripSummary(
       vehicleType: vehicle.id,
-      roadCondition: surface.id,
+      roadCondition: weatherSurfaceId,
       startedAt: startedAt ?? end,
       endedAt: end,
       distanceM: distanceM,
@@ -243,21 +247,18 @@ class DriveMonitor extends ChangeNotifier {
       events: List.of(events),
     );
     level = AlertLevel.info;
-    title = 'Safar tugadi';
-    subtitle = 'Masofa ${(distanceM / 1000).toStringAsFixed(2)} km, haydash bahosi $score.';
-    advisedKmh = null;
-    curveRadius = null;
-    radarKind = null;
-    radarDistance = null;
     notifyListeners();
+    unawaited(road.saveCache());
     unawaited(showLocation());
     return summary;
   }
 
-  /// Sozlama o'zgarganda (masalan, mashina rasmi) ekranni yangilash.
-  void refresh() => notifyListeners();
+  void refresh() {
+    final p = position;
+    if (p != null) _analyzeRoad(p, speedKmh / 3.6);
+    notifyListeners();
+  }
 
-  /// Tashqaridan hodisa qo'shish (masalan, zarba aniqlanganda).
   void addEvent(String kind, String message) {
     final p = position;
     events.add(TripEventData(
@@ -270,232 +271,309 @@ class DriveMonitor extends ChangeNotifier {
     ));
   }
 
-  // ---- Xavfli joylar ----
-  Future<void> addHazard(HazardMark h) async {
-    hazards = [...hazards, h];
-    await _saveHazards();
-  }
-
-  Future<void> removeHazard(HazardMark h) async {
-    hazards = hazards.where((x) => !identical(x, h)).toList();
-    await _saveHazards();
-  }
-
-  Future<void> _saveHazards() async {
-    _hazardDist.clear();
-    _hazardWarned.clear();
-    await store.saveHazards(hazards);
-    notifyListeners();
-  }
-
   void _resetTrip() {
     distanceM = 0;
     maxSpeedKmh = 0;
     warnings = 0;
     dangerous = 0;
     score = 100;
+    curvesPassed = 0;
     events.clear();
-    trail.clear();
     _curvature.reset();
     _cooldown.clear();
-    _hazardDist.clear();
-    _hazardWarned.clear();
-    curveRadius = null;
-    advisedKmh = null;
-    _radar.reset();
-    radarKind = null;
-    radarDistance = null;
-    _slowWarned.clear();
+    _announcer.reset();
+    _eventSaid.clear();
+    _passed.clear();
     _weatherWarned = null;
+    level = AlertLevel.info;
   }
 
-  void _onPosition(Position p) {
+  void _onFix(Position p, {required bool trip}) {
     final prev = position;
     position = p;
     weather.update(p.latitude, p.longitude);
     gpsAccuracy = p.accuracy;
-    final v = _speedOf(p, prev); // m/s
+    final v = _speedOf(p);
     speedKmh = v * 3.6;
-    if (speedKmh > maxSpeedKmh) maxSpeedKmh = speedKmh;
-    if (prev != null && v > 1.0) {
-      distanceM += Geolocator.distanceBetween(prev.latitude, prev.longitude, p.latitude, p.longitude);
-    }
-    if (p.accuracy <= 30) {
-      final here = LatLng(p.latitude, p.longitude);
-      if (trail.isEmpty ||
-          Geolocator.distanceBetween(trail.last.latitude, trail.last.longitude, here.latitude, here.longitude) >= 5) {
-        trail.add(here);
-        if (trail.length > 5000) trail.removeAt(0);
+    if (trip) {
+      if (speedKmh > maxSpeedKmh) maxSpeedKmh = speedKmh;
+      if (prev != null && v > 1.0) {
+        distanceM += Geolocator.distanceBetween(prev.latitude, prev.longitude, p.latitude, p.longitude);
       }
     }
     // Joyida turganda GPS "sakrashi" burilish deb hisoblanmasligi uchun.
-    // Aniqligi past (±20 m dan yomon) nuqtalar ham hisobga olinmaydi.
     if (v > 2.0 && p.accuracy <= 20) _curvature.add(p.latitude, p.longitude);
-    curveRadius = _curvature.radius();
+    traceRadius = _curvature.radius();
     _updateHeading(p, v);
-    _evaluate(p);
-    debugPrint('SR pos ${p.latitude.toStringAsFixed(5)},${p.longitude.toStringAsFixed(5)} '
-        'v=${speedKmh.round()} h=${_heading?.round()} acc=${p.accuracy.round()} near=${_radar.nearestM?.round()}');
+    road.ensure(p.latitude, p.longitude, _heading);
+    _analyzeRoad(p, v);
+    _maybeGrade();
+    _evaluate(p, trip);
+    final now = DateTime.now();
+    if (now.difference(_lastLog) >= const Duration(seconds: 1)) {
+      _lastLog = now;
+      final n = nextCurve;
+      debugPrint('SR pos ${p.latitude.toStringAsFixed(5)},${p.longitude.toStringAsFixed(5)} '
+          'v=${speedKmh.round()} h=${_heading?.round()} acc=${p.accuracy.round()} '
+          'road=${road.status.name}/${road.graph?.ways.length ?? 0} match=${_match?.wayId ?? '-'} '
+          'd=${_match?.dist.round() ?? '-'} curves=${ahead?.curves.length ?? 0} '
+          'next=${n == null ? '-' : '${curveTitle(n.curve)} s=${n.startM.round()} R=${n.curve.radius.round()} '
+              '${n.curve.turnDeg.round()}° adv=${n.advised}'}');
+    }
     notifyListeners();
   }
 
-  void _evaluate(Position p) {
+  // ---- Oldindagi yo'l ----
+
+  void _analyzeRoad(Position p, double v) {
+    final g = road.graph;
+    if (g == null) {
+      ahead = null;
+      return;
+    }
+    final xy = g.proj.toXY(p.latitude, p.longitude);
+    final h = v > 2.0 ? _heading : null;
+    final maxD = math.min(60.0, math.max(25.0, p.accuracy * 1.5));
+    final m = g.match(xy, h, preferWayId: _match?.wayId, preferDir: _match?.dir, maxDist: maxD);
+    if (m == null) {
+      if (++_lost > 3) {
+        _match = null;
+        ahead = null;
+      }
+      return;
+    }
+    _lost = 0;
+    _match = m;
+    final path = g.walk(m, maxLen: 2000);
+    final q = CurveDetector.resample(path.points);
+    final curves = CurveDetector.detectResampled(q);
+    final w = g.ways[m.way];
+    final wid = weatherSurfaceId;
     final veh = vehicle;
-    final surf = surface;
+    final views = <CurveView>[];
+    for (final c in curves) {
+      final wi = path.wayAtDistance(c.apexM);
+      final tags = wi >= 0 ? g.ways[wi].tags : w.tags;
+      final surf = effectiveSurface(surfaceKindOf(tags), wid);
+      final lim = curveLimitsFor(c.radius, veh, surf);
+      var adv = lim.advised();
+      // Tavsiya hech qachon yo'ldagi cheklovdan (bo'lmasa 100 km/soat) yuqori bo'lmaydi.
+      final legal = parseMaxSpeed(tags['maxspeed']) ?? 100;
+      if (adv != null) adv = math.min(adv, legal);
+      final ai = (c.apexM / CurveDetector.step).round().clamp(0, q.length - 1);
+      views.add(CurveView(
+        curve: c,
+        apexLat: g.proj.latOf(q[ai]),
+        apexLon: g.proj.lonOf(q[ai]),
+        advised: adv,
+        limitKmh: lim.limitKmh,
+        rollsFirst: lim.rollsFirst,
+        surfaceName: surf.name,
+      ));
+    }
+
+    // Oldinda: ko'prik, asfaltsiz yo'l (600 m gacha).
+    final kind = surfaceKindOf(w.tags);
+    double? bridgeAt, unpavedAt;
+    SurfaceKind? unpavedKind;
+    XY? unpavedPt;
+    for (var i = 1; i < path.points.length && path.cum[i] <= 600; i++) {
+      final wt = g.ways[path.wayAt[i]].tags;
+      if (bridgeAt == null && (wt['bridge'] ?? 'no') != 'no' && (w.tags['bridge'] ?? 'no') == 'no') {
+        bridgeAt = path.cum[i - 1];
+      }
+      if (unpavedAt == null && (kind == SurfaceKind.paved || kind == SurfaceKind.unknown)) {
+        final k = surfaceKindOf(wt);
+        if (k == SurfaceKind.gravel || k == SurfaceKind.dirt) {
+          unpavedAt = path.cum[i - 1];
+          unpavedKind = k;
+          unpavedPt = path.points[i - 1];
+        }
+      }
+    }
+    final ref = w.ref, name = w.name;
+    final label = [if (ref != null && ref.isNotEmpty) ref, if (name != null && name.isNotEmpty) name].join(' · ');
+    ahead = AheadState(
+      pts: q,
+      path: [for (var i = 0; i < q.length; i += 2) LatLng(g.proj.latOf(q[i]), g.proj.lonOf(q[i]))],
+      curves: views,
+      length: path.length,
+      roadTitle: label.isEmpty ? roadTypeLabel(w.highway) : label,
+      roadType: roadTypeLabel(w.highway),
+      surfaceKind: kind,
+      surfaceLabel: surfaceLabel(kind, w.tags),
+      maxSpeed: parseMaxSpeed(w.tags['maxspeed']),
+      lanes: int.tryParse(w.tags['lanes'] ?? ''),
+      roundaboutAtM: path.roundaboutAtM,
+      bridgeAtM: bridgeAt,
+      unpavedAtM: unpavedAt,
+      unpavedKind: unpavedKind,
+      unpavedLat: unpavedPt == null ? null : g.proj.latOf(unpavedPt),
+      unpavedLon: unpavedPt == null ? null : g.proj.lonOf(unpavedPt),
+      proj: g.proj,
+    );
+  }
+
+  /// Oldingi 800 m nishabligi (har 300 m da yangilanadi).
+  void _maybeGrade() {
+    final a = ahead;
+    final p = position;
+    if (a == null || p == null || _gradeLoading || a.length < 200) return;
+    final now = DateTime.now();
+    if (now.isBefore(_gradeRetry)) return;
+    final from = _gradeFrom;
+    if (from != null && Geolocator.distanceBetween(from.latitude, from.longitude, p.latitude, p.longitude) < 300) return;
+    final lats = <double>[], lons = <double>[];
+    for (var d = 0.0; d <= 800 && d <= a.length; d += 50) {
+      final ll = a.latLngAt(d);
+      lats.add(ll.latitude);
+      lons.add(ll.longitude);
+    }
+    if (lats.length < 5) return;
+    _gradeLoading = true;
+    final tripAt = distanceM;
+    _elevation.fetch(lats, lons).then((e) {
+      if (e == null) {
+        _gradeRetry = DateTime.now().add(const Duration(seconds: 30));
+        return;
+      }
+      grade = GradeInfo.fromProfile(e, 50);
+      _gradeFrom = p;
+      _gradeAtTrip = tripAt;
+      notifyListeners();
+    }).whenComplete(() => _gradeLoading = false);
+  }
+
+  // ---- Ogohlantirishlar ----
+
+  void _evaluate(Position p, bool trip) {
+    final a = ahead;
+    CurveView? cur;
+    CurveView? next;
+    if (a != null) {
+      for (final c in a.curves) {
+        if (c.startM <= 5 && c.endM > 0) {
+          cur ??= c;
+          continue;
+        }
+        if (next == null && c.startM > 5 && CurveAnnouncer.isSignificant(c, math.max(speedKmh, 30))) next = c;
+      }
+    }
+    currentCurve = cur;
+    nextCurve = next;
+
     var lvl = AlertLevel.info;
-    var t = speedKmh < 1 ? "To'xtab turibsiz" : "Yo'l to'g'ri";
-    var s = speedKmh < 1 ? 'Harakatlanganda ogohlantirishlar avtomatik beriladi.' : 'Burilish aniqlanmadi.';
+    var t = '';
+    var s = '';
+    double? limit;
     int? adv;
-
-    // 1) Joriy burilish (GPS izi bo'yicha)
-    final r = curveRadius;
-    if (r != null) {
-      final lim = curveLimitsFor(r, veh, surf);
+    var rolls = false;
+    double? r;
+    if (cur != null) {
+      limit = cur.limitKmh;
+      adv = cur.advised;
+      rolls = cur.rollsFirst;
+      r = cur.curve.radius;
+    } else if (traceRadius != null) {
+      final lim = curveLimitsFor(traceRadius!, vehicle, surface);
+      limit = lim.limitKmh;
       adv = lim.advised();
-      if (speedKmh > lim.limitKmh) {
-        lvl = AlertLevel.danger;
-        t = lim.rollsFirst ? "Ag'darilish xavfi!" : 'Sirpanish xavfi!';
-        s = 'Burilish R≈${r.round()} m, chegara ${lim.limitKmh.round()} km/soat. Sekinlang!';
-        _record('curve', lim.rollsFirst ? 'rollover_risk' : 'skid_risk', t, p, lim.limitKmh, isDangerous: true);
-      } else if (adv != null && speedKmh > adv + 3) {
-        lvl = AlertLevel.warn;
-        t = 'Tezlikni $adv km/soatgacha pasaytiring';
-        s = 'Burilish radiusi taxminan ${r.round()} m (${surf.name.toLowerCase()}).';
-        _record('curve', 'warning', 'Burilishda tezlik yuqori (tavsiya $adv)', p, adv.toDouble());
-      } else {
-        t = 'Burilish: R≈${r.round()} m';
-        s = 'Xavfsiz tezlik ${adv ?? '—'} km/soat.';
+      rolls = lim.rollsFirst;
+      r = traceRadius;
+    }
+    if (limit != null && speedKmh > limit && speedKmh > 10) {
+      lvl = AlertLevel.danger;
+      t = rolls ? "Ag'darilish xavfi!" : 'Sirpanish xavfi!';
+      s = 'Burilish R≈${r!.round()} m, chegara ${limit.round()} km/soat. Sekinlang!';
+      if (trip) _record('curve-danger', rolls ? 'rollover_risk' : 'skid_risk', t, p, limit, isDangerous: true);
+    } else if (next != null &&
+        next.advised != null &&
+        speedKmh > next.advised! + 5 &&
+        next.startM <= brakingNeedM(speedKmh, next.advised!.toDouble()) + 40) {
+      lvl = AlertLevel.warn;
+      t = 'Tezlikni ${next.advised} km/soatgacha pasaytiring';
+      s = '${curveTitle(next.curve)}: ${next.startM.round()} m';
+      if (trip) {
+        _record('curve-${next.apexLat.toStringAsFixed(4)},${next.apexLon.toStringAsFixed(4)}', 'warning',
+            'Burilish oldidan tezlik ${speedKmh.round()} km/soat (tavsiya ${next.advised})', p,
+            next.advised!.toDouble());
       }
+    } else if (adv != null && speedKmh > adv + 3 && speedKmh > 10) {
+      lvl = AlertLevel.warn;
+      t = 'Tezlikni $adv km/soatgacha pasaytiring';
+      s = 'Burilish R≈${r!.round()} m';
+    }
+    level = lvl;
+    title = t;
+    subtitle = s;
+
+    if (!trip) return;
+
+    // Burilishdan o'tildi: hisob uchun.
+    if (cur != null) {
+      final key = '${cur.apexLat.toStringAsFixed(4)},${cur.apexLon.toStringAsFixed(4)}';
+      if (cur.curve.severity >= 1 && _passed.add(key)) curvesPassed++;
     }
 
-    // 2) Haydovchi belgilagan xavfli joylar: 150 m qolganda, yaqinlashib kelayotgan bo'lsa
-    for (var i = 0; i < hazards.length; i++) {
-      final h = hazards[i];
-      final d = Geolocator.distanceBetween(p.latitude, p.longitude, h.lat, h.lon);
-      final prevD = _hazardDist[i];
-      _hazardDist[i] = d;
-      if (d > 400) {
-        _hazardWarned.remove(i);
-        continue;
-      }
-      final approaching = prevD != null && d < prevD - 0.5;
-      if (d <= 150 && approaching && speedKmh > 10) {
-        if (lvl == AlertLevel.info) {
-          lvl = AlertLevel.warn;
-          t = 'Oldinda: ${h.title.toLowerCase()}';
-          s = '${d.round()} m. Siz belgilagan xavfli joy, sekinlang.';
-        }
-        if (_hazardWarned.add(i)) {
-          _record('haz$i', 'warning', 'Belgilangan xavfli joy: ${h.title}', p, null, penalty: 0);
-        }
-      }
-    }
-
-    // 3) Statsionar radar va kameralar (harakat yo'nalishida oldinda)
-    radarKind = null;
-    radarDistance = null;
-    _radar.mode = store.radarMode;
-    final hit = _radar.update(p.latitude, p.longitude, _heading, speedKmh / 3.6);
-    final passed = _radar.justPassed;
-    if (passed != null) {
-      debugPrint('SR radar passed');
-      alerts.voice('passed', fallbackText: 'Radardan chiqdingiz');
+    // Ovozli xabarlar.
+    for (final ph in _announcer.update(speedKmh: speedKmh, curves: a?.curves ?? const [])) {
+      alerts.say(ph);
+      final first = a?.curves.isNotEmpty == true ? a!.curves.first : null;
       events.add(TripEventData(
-        kind: 'info',
-        message: passed.isRadar ? 'Radardan chiqdingiz' : 'Kameradan chiqdingiz',
+        kind: ph.critical ? 'warning' : 'info',
+        message: ph.text,
         happenedAt: DateTime.now(),
         speedKmh: speedKmh,
+        limitKmh: first?.advised?.toDouble(),
         latitude: _round6(p.latitude),
         longitude: _round6(p.longitude),
       ));
     }
-    if (hit != null) {
-      // Radar yaqin (250 m) va tezlik aholi punktidagi cheklovdan yuqori: "Tezlikni pasaytiring".
-      final limit = (hit.point.speedLimitKmh ?? radarSpeedWarnKmh).toDouble();
-      if (hit.distance <= 250 && speedKmh > limit + 3 && _slowWarned.add(hit.point.id)) {
-        debugPrint('SR radar slowdown v=${speedKmh.round()}');
-        alerts.voice('slowdown', fallbackText: 'Tezlikni pasaytiring', critical: true);
-        _record('radar-speed${hit.point.id}', 'warning',
-            'Radar oldida tezlik ${speedKmh.round()} km/soat (cheklov ${limit.round()})', p, limit);
-      }
-      final kind = hit.point.isRadar ? 'Radar' : 'Kamera';
-      radarKind = kind;
-      radarDistance = hit.distance;
-      radarIsRadar = hit.point.isRadar;
-      if (hit.isNewStage) {
-        // 1-bosqich: "Oldinda radar"; 2-bosqich: 100 m qolganda "Yuz metrdan keyin radar".
-        final clip = (hit.point.isRadar ? 'radar' : 'camera') + (hit.stage == 2 ? '100' : '');
-        debugPrint('SR radar stage=${hit.stage} kind=$kind d=${hit.distance.round()} v=${speedKmh.round()}');
-        alerts.voice(clip,
-            fallbackText: hit.stage == 2
-                ? 'Yuz metrdan keyin ${kind.toLowerCase()}'
-                : 'Oldinda ${kind.toLowerCase()}, ${hit.distance.round()} metr',
-            critical: hit.stage == 2);
-        events.add(TripEventData(
-          kind: 'warning',
-          message: hit.stage == 2
-              ? '100 m dan keyin ${kind.toLowerCase()}, tezlik ${speedKmh.round()} km/soat'
-              : 'Oldinda ${kind.toLowerCase()}: ${hit.distance.round()} m',
-          happenedAt: DateTime.now(),
-          speedKmh: speedKmh,
-          latitude: _round6(p.latitude),
-          longitude: _round6(p.longitude),
-        ));
-      }
-      if (lvl == AlertLevel.info) {
-        t = 'Oldinda ${kind.toLowerCase()}: ${hit.distance.round()} m';
-        s = "Tezlik ${speedKmh.round()} km/soat. Yo'l belgisidagi cheklovga rioya qiling.";
-      }
-    }
-
-    // 4) Yo'ldagi tezlik cheklovi (Yandex marshruti): 10 km/soatdan oshsa "Tezlikni pasaytiring".
-    final lim = routeSpeedLimitKmh;
-    if (lim != null && speedKmh > lim + 10) {
-      if (lvl == AlertLevel.info) {
-        lvl = AlertLevel.warn;
-        t = 'Tezlik cheklovi ${lim.round()} km/soat';
-        s = 'Siz ${speedKmh.round()} km/soat bilan ketyapsiz. Tezlikni pasaytiring.';
-      }
-      final now = DateTime.now();
-      if (now.difference(_lastLimitVoice) > const Duration(seconds: 25)) {
-        _lastLimitVoice = now;
-        alerts.voice('slowdown', fallbackText: 'Tezlikni pasaytiring');
-        _record('speed-limit', 'warning', 'Tezlik ${speedKmh.round()} km/soat (cheklov ${lim.round()})', p, lim);
-      }
-    }
-
-    // 5) Ob-havo: muz, qor, kuchli yomg'ir yoki tuman — safar davomida bir marta aytiladi.
-    final w = weather.current;
-    if (w != null && w.warning != null && _weatherWarned != w.warning) {
-      _weatherWarned = w.warning;
-      alerts.alert(w.warning!, critical: w.dangerous, force: true);
-      events.add(TripEventData(kind: 'warning', message: w.warning!, happenedAt: DateTime.now(), speedKmh: speedKmh));
-    }
-    if (w != null && w.dangerous && lvl == AlertLevel.info && speedKmh > 1) {
-      lvl = AlertLevel.warn;
-      t = w.surfaceId == 'ice' ? "Yo'l muzlagan bo'lishi mumkin" : 'Qor: yo\'l sirpanchiq';
-      s = 'Tezlikni pasaytiring, keskin tormoz va burilishdan saqlaning.';
-    }
-
-    level = lvl;
-    title = t;
-    subtitle = s;
-    advisedKmh = adv;
     if (lvl == AlertLevel.danger) {
-      // Xavfli burilish: "Tezlikni pasaytiring" (12 soniyada bir martadan ko'p emas).
       final now = DateTime.now();
       if (now.difference(_lastSlowVoice) > const Duration(seconds: 12)) {
         _lastSlowVoice = now;
-        alerts.voice('slowdown', fallbackText: t, critical: true);
+        alerts.say(Phrase(const ['slowdown'], t, critical: true));
       }
-    } else if (lvl == AlertLevel.warn) {
-      alerts.alert(t);
+    }
+    if (a != null && speedKmh > 15) {
+      final un = a.unpavedAtM;
+      if (un != null && un <= 300 && a.unpavedLat != null) {
+        final key = 'unpaved-${a.unpavedLat!.toStringAsFixed(3)},${a.unpavedLon!.toStringAsFixed(3)}';
+        if (_eventSaid.add(key)) {
+          final id = a.unpavedKind == SurfaceKind.dirt ? 'dirt' : 'gravel';
+          alerts.say(Phrase([id], voiceClipTexts[id]!));
+        }
+      }
+      final rb = a.roundaboutAtM;
+      if (rb != null && rb <= 200) {
+        final ll = a.latLngAt(rb);
+        final key = 'rb-${ll.latitude.toStringAsFixed(4)},${ll.longitude.toStringAsFixed(4)}';
+        if (_eventSaid.add(key)) {
+          final d = CurveAnnouncer.distanceClip(rb);
+          alerts.say(Phrase([d, 'roundabout'], '${voiceClipTexts[d]} ${voiceClipTexts['roundabout']}.'));
+        }
+      }
+    }
+    final gr = grade;
+    if (gr != null && gr.steepestDown <= -0.06) {
+      final since = distanceM - (_gradeAtTrip ?? distanceM);
+      final at = gr.steepestDownAtM - since;
+      final key = 'descent-${(distanceM / 3000).floor()}';
+      if (at >= -50 && at <= 400 && speedKmh > 20 && _eventSaid.add(key)) {
+        alerts.say(Phrase(const ['descent'], 'Oldinda tik pastlik'));
+      }
+    }
+    final w = weather.current;
+    if (w != null && w.warning != null && _weatherWarned != w.warning) {
+      _weatherWarned = w.warning;
+      alerts.say(Phrase(w.dangerous ? const ['slippery'] : const [], w.warning!, critical: w.dangerous));
+      events.add(TripEventData(kind: 'warning', message: w.warning!, happenedAt: DateTime.now(), speedKmh: speedKmh));
     }
   }
 
   /// Hodisani yozadi; bir xil hodisa 30 soniyada bir martadan ko'p yozilmaydi.
-  void _record(String key, String kind, String message, Position p, double? limit,
-      {bool isDangerous = false, int penalty = 5}) {
+  void _record(String key, String kind, String message, Position p, double? limit, {bool isDangerous = false}) {
     final now = DateTime.now();
     final until = _cooldown[key];
     if (until != null && now.isBefore(until)) return;
@@ -505,7 +583,7 @@ class DriveMonitor extends ChangeNotifier {
       score = math.max(0, score - 15);
     } else {
       warnings++;
-      score = math.max(0, score - penalty);
+      score = math.max(0, score - 5);
     }
     events.add(TripEventData(
       kind: kind,
@@ -520,8 +598,7 @@ class DriveMonitor extends ChangeNotifier {
 
   static double _round6(double v) => double.parse(v.toStringAsFixed(6));
 
-  /// Tezlik, m/s (GPS shovqini tozalangan, qarang: [SpeedFilter]).
-  double _speedOf(Position p, Position? prev) => _speed.update(
+  double _speedOf(Position p) => _speed.update(
         lat: p.latitude,
         lon: p.longitude,
         time: p.timestamp,
@@ -538,7 +615,7 @@ class DriveMonitor extends ChangeNotifier {
       _headingFrom = p;
       return;
     }
-    if (v < 1) return; // joyida turganda yo'nalish o'zgarmaydi
+    if (v < 1) return;
     final from = _headingFrom;
     if (from == null) {
       _headingFrom = p;

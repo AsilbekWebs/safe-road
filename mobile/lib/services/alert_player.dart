@@ -1,27 +1,34 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
-/// Ogohlantirish: tebranish, tovush va (qurilmada o'zbek ovozi bo'lsa) matnni o'qib berish.
+import '../core/curve_announcer.dart';
+
+/// Ogohlantirish: o'zbekcha ovozli xabar (oldindan yozilgan bo'laklardan), tebranish, signal.
 class AlertPlayer {
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _clip = AudioPlayer();
   bool _voice = false;
+  bool enabled = true;
   DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// Ovozli xabarlar navbati: biri tugamay turib keyingisi boshlanmaydi
-  /// (masalan, "Yuz metrdan keyin radar", keyin "Tezlikni pasaytiring").
-  final List<String> _queue = [];
-  bool _playing = false;
-  DateTime _startedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  /// assets/voice/ dagi mavjud bo'laklar.
+  final Set<String> _clips = {};
+  final List<Phrase> _pending = [];
+  bool _busy = false;
+
+  /// Oxirgi aytilgan xabar (ekranda ko'rsatish uchun).
+  final ValueNotifier<String?> lastText = ValueNotifier(null);
 
   bool get hasVoice => _voice;
+  Set<String> get clips => _clips;
+  bool hasClips(List<String> ids) => ids.isNotEmpty && ids.every(_clips.contains);
 
   Future<void> init() async {
-    // Ovozli xabar navigatsiya ovozi sifatida chalinadi: musiqa yoki navigator ovozi
-    // vaqtincha pasayadi, telefon "jim" rejimida bo'lsa ham eshitiladi (media ovozi balandligida).
-    _clip.onPlayerComplete.listen((_) => _next());
+    // Navigatsiya ovozi sifatida: musiqa vaqtincha pasayadi, telefon jim rejimida ham eshitiladi.
     try {
       await _clip.setReleaseMode(ReleaseMode.stop);
       await _clip.setAudioContext(AudioContext(
@@ -41,6 +48,17 @@ class AlertPlayer {
       debugPrint('SR audio context error: $e');
     }
     try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      for (final a in manifest.listAssets()) {
+        if (a.startsWith('assets/voice/') && a.endsWith('.mp3')) {
+          _clips.add(a.substring('assets/voice/'.length, a.length - 4));
+        }
+      }
+      debugPrint('SR voice clips: ${_clips.length}');
+    } catch (e) {
+      debugPrint('SR asset manifest error: $e');
+    }
+    try {
       final available = await _tts.isLanguageAvailable('uz-UZ');
       if (available == true) {
         await _tts.setLanguage('uz-UZ');
@@ -52,7 +70,74 @@ class AlertPlayer {
     }
   }
 
-  /// Bir xil ogohlantirish 3 soniyada bir martadan ko'p takrorlanmaydi.
+  /// Ovozli xabar. Bo'laklar yetishmasa — qurilmada o'zbek TTS bo'lsa matn o'qiladi,
+  /// bo'lmasa signal va tebranish.
+  Future<void> say(Phrase p) async {
+    debugPrint('SR say $p');
+    lastText.value = p.text;
+    if (!enabled) return;
+    _last = DateTime.now();
+    await HapticFeedback.heavyImpact();
+    if (p.critical) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      await HapticFeedback.heavyImpact();
+    }
+    if (!hasClips(p.clips)) {
+      if (_voice) {
+        try {
+          await _tts.speak(p.text);
+        } catch (_) {}
+      } else {
+        await SystemSound.play(SystemSoundType.alert);
+      }
+      return;
+    }
+    if (p.critical) {
+      _pending.insert(0, p);
+    } else {
+      if (_pending.length >= 2) _pending.removeAt(0);
+      _pending.add(p);
+    }
+    if (!_busy) unawaited(_run());
+  }
+
+  Future<void> _run() async {
+    _busy = true;
+    try {
+      while (_pending.isNotEmpty) {
+        final p = _pending.removeAt(0);
+        for (final id in p.clips) {
+          await _playClip(id);
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _playClip(String id) async {
+    final done = Completer<void>();
+    final sub = _clip.onPlayerComplete.listen((_) {
+      if (!done.isCompleted) done.complete();
+    });
+    try {
+      await _clip.stop();
+      await _clip.play(AssetSource('voice/$id.mp3'), volume: 1.0);
+      await done.future.timeout(const Duration(seconds: 6), onTimeout: () {});
+      debugPrint('SR voice $id ok');
+    } catch (e) {
+      debugPrint('SR voice $id error: $e');
+    } finally {
+      await sub.cancel();
+    }
+  }
+
+  /// Bitta yozuv (masalan, "slowdown").
+  Future<void> voice(String name, {String fallbackText = '', bool critical = false}) =>
+      say(Phrase([name], fallbackText, critical: critical));
+
+  /// Signal va tebranish; bir xil ogohlantirish 3 soniyada bir martadan ko'p emas.
   Future<void> alert(String text, {bool critical = false, bool force = false}) async {
     final now = DateTime.now();
     if (!force && now.difference(_last) < const Duration(seconds: 3)) return;
@@ -63,57 +148,6 @@ class AlertPlayer {
       await Future<void>.delayed(const Duration(milliseconds: 150));
       await HapticFeedback.heavyImpact();
     }
-    if (_voice) {
-      try {
-        await _tts.speak(text);
-      } catch (_) {}
-    }
-  }
-
-  /// Oldindan yozilgan o'zbekcha ovozli xabar: assets/voice/<name>.mp3
-  /// (radar, camera, radar100, camera100, slowdown, passed). Qurilmada o'zbek TTS bo'lmasa ham ishlaydi.
-  /// Yozuvni ijro etib bo'lmasa, oddiy ogohlantirish [fallbackText] bilan chalinadi.
-  Future<void> voice(String name, {String fallbackText = '', bool critical = false}) async {
-    _last = DateTime.now();
-    await HapticFeedback.heavyImpact();
-    if (critical) {
-      await Future<void>.delayed(const Duration(milliseconds: 150));
-      await HapticFeedback.heavyImpact();
-    }
-    // Yozuvlar 2 soniyadan qisqa: "tugadi" hodisasi kelmay qolsa, navbat qotib qolmasin.
-    if (_playing && DateTime.now().difference(_startedAt) > const Duration(seconds: 5)) _playing = false;
-    if (_queue.contains(name)) return;
-    if (_queue.length >= 3) _queue.removeAt(0);
-    _queue.add(name);
-    if (!_playing) await _next(fallbackText: fallbackText, critical: critical);
-  }
-
-  Future<void> _next({String fallbackText = '', bool critical = false}) async {
-    if (_queue.isEmpty) {
-      _playing = false;
-      return;
-    }
-    final name = _queue.removeAt(0);
-    _playing = true;
-    _startedAt = DateTime.now();
-    try {
-      await _clip.stop();
-      await _clip.play(AssetSource('voice/$name.mp3'), volume: 1.0);
-      debugPrint('SR voice $name ok');
-    } catch (e) {
-      debugPrint('SR voice $name error: $e');
-      _playing = false;
-      await alert(fallbackText, critical: critical, force: true);
-      await _next();
-    }
-  }
-
-  /// Matnni o'qib berish (qurilmada o'zbek ovozi bo'lsa).
-  Future<void> speak(String text) async {
-    if (!_voice) return;
-    try {
-      await _tts.speak(text);
-    } catch (_) {}
   }
 
   Future<void> tick() async {

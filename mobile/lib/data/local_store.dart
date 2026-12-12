@@ -23,9 +23,9 @@ class LocalStore {
   Future<void> setVehicle(String id) => _p.setString('vehicle', id);
   Future<void> setSurface(String id) => _p.setString('surface', id);
 
-  /// Radar ogohlantirishi: 'all' (radar va kameralar), 'radar' (faqat radarlar) yoki 'off'.
-  String get radarMode => _p.getString('radar_mode') ?? 'all';
-  Future<void> setRadarMode(String mode) => _p.setString('radar_mode', mode);
+  /// Ovozli xabarlar yoqilganmi.
+  bool get voiceEnabled => _p.getBool('voice') ?? true;
+  Future<void> setVoiceEnabled(bool v) => _p.setBool('voice', v);
 
   double get crashThresholdG => _p.getDouble('crash_g') ?? 4.0;
   Future<void> setCrashThresholdG(double g) => _p.setDouble('crash_g', g);

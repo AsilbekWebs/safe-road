@@ -1,7 +1,7 @@
 """`flutter create --platforms=android .` dan keyin Android loyihasini sozlaydi.
 
 * ruxsatlar: internet, aniq joylashuv, joylashuv uchun foreground service, wake lock, tebranish;
-* Android 11+ uchun <queries>: TTS dvigateli, telefon/SMS/brauzer (SOS va havolalar uchun);
+* Android 11+ uchun <queries>: TTS dvigateli, telefon/SMS/brauzer (SOS uchun);
 * ilova nomi "Safe Road" va ikonka.
 """
 import pathlib
@@ -22,7 +22,6 @@ perms = [
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.WAKE_LOCK",
     "android.permission.VIBRATE",
-    "android.permission.RECORD_AUDIO",
 ]
 block = "".join(f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in s)
 s = s.replace("    <application", block + "    <application", 1)
@@ -51,9 +50,6 @@ queries = """        <intent>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE"/>
         </intent>
-        <intent>
-            <action android:name="android.speech.RecognitionService"/>
-        </intent>
 """
 if "<queries>" in s:
     s = s.replace("<queries>", "<queries>\n" + queries, 1)
@@ -61,35 +57,8 @@ else:
     s = s.replace("</manifest>", "    <queries>\n" + queries + "    </queries>\n</manifest>", 1)
 manifest.write_text(s, encoding="utf-8")
 
-# Telegram, WhatsApp va brauzerdan "xaritada ochish": geo:, google.navigation:, Google/Yandex xarita havolalari.
-links = """            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="geo"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:scheme="google.navigation"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="https"/>
-                <data android:host="maps.google.com"/>
-                <data android:host="yandex.uz"/>
-                <data android:host="yandex.ru"/>
-                <data android:host="yandex.com"/>
-                <data android:pathPrefix="/maps"/>
-            </intent-filter>
-"""
-s = s.replace("        </activity>", links + "        </activity>", 1)
-manifest.write_text(s, encoding="utf-8")
 
-# Yandex MapKit: minSdk 26 va Google joylashuv xizmati.
+# minSdk 26 va Google joylashuv xizmati (geolocator uchun).
 for name in ("build.gradle.kts", "build.gradle"):
     g = android / "app" / name
     if not g.exists():

@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
 
-/// Ilova ranglari (prototip bilan bir xil).
+/// Ilova ranglari: tungi yo'l — to'q ko'k fon, yo'l chizig'i firuza, xavf darajasi sariq/to'q sariq/qizil.
 class AppColors {
-  static const background = Color(0xFF111317);
-  static const panel = Color(0xFF191D23);
-  static const panel2 = Color(0xFF232930);
-  static const line = Color(0xFF2F363F);
-  static const muted = Color(0xFFA3ACB6);
-  static const red = Color(0xFFE5322D);
+  static const background = Color(0xFF070B12);
+  static const panel = Color(0xFF111824);
+  static const panel2 = Color(0xFF1A2333);
+  static const glass = Color(0xE60D1420);
+  static const line = Color(0xFF263246);
+  static const muted = Color(0xFF8FA0B6);
+  static const cyan = Color(0xFF22E3FF);
+  static const green = Color(0xFF3DDC84);
+  static const yellow = Color(0xFFFFD43B);
+  static const orange = Color(0xFFFF8A1F);
+  static const red = Color(0xFFFF3B3B);
   static const amber = Color(0xFFFFB81C);
   static const blue = Color(0xFF4A86F2);
-  static const infoBg = Color(0xFF1D2D4A);
+  static const infoBg = Color(0xFF14243D);
+
+  /// Burilish keskinligi rangi: 0 yumshoq … 3 juda keskin.
+  static Color severity(int s) => const [cyan, yellow, orange, red][s.clamp(0, 3)];
 }
 
 /// Yo'l belgisi ko'rinishidagi tezlik: oq doira, qizil hoshiya.

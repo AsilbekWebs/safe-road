@@ -7,24 +7,22 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../core/curve_announcer.dart';
+import '../core/curve_detector.dart';
+import '../core/road_info.dart';
+import '../data/avatars.dart';
 import '../data/models.dart';
-import '../data/radar_db.dart';
 import '../services/app_scope.dart';
 import '../services/drive_monitor.dart';
-import '../services/nav_state.dart';
-import '../data/avatars.dart';
-import '../map/yandex_api.dart';
-import '../map/yandex_drive_map.dart';
-import '../nav/models.dart';
-import 'assistant_sheet.dart';
-import 'nav_widgets.dart';
+import '../services/road_service.dart';
 import '../widgets/common.dart';
+import '../widgets/road_widgets.dart';
 
 /// Toshkent markazi: joylashuv hali aniqlanmaganda xarita shu yerdan ochiladi.
 const _defaultCenter = LatLng(41.3111, 69.2797);
 
-/// Haydash ekrani: Google Maps'dagidek to'liq xarita, turgan joy (ko'k nuqta va yo'nalish strelkasi),
-/// radar/kamera va xavfli joy belgilari, safar izi; ustida tezlik va ogohlantirishlar.
+/// Haydash ekrani: tepada — keyingi burilish (shakli, masofasi, tavsiya tezlik) va oldingi 1,5 km
+/// lentasi, o'rtada — qorong'i xarita va oldindagi yo'l chizig'i, pastda — tezlik va yo'l ma'lumoti.
 class DriveScreen extends StatefulWidget {
   const DriveScreen({super.key});
 
@@ -39,18 +37,6 @@ class _DriveScreenState extends State<DriveScreen> {
   bool _centeredOnce = false;
   Timer? _clock;
   DriveMonitor? _monitor;
-  NavState? _nav;
-  List<Marker>? _radarMarkers;
-
-  // Yandex xaritasi
-  final YandexMapController _ymap = YandexMapController();
-  bool _traffic = true;
-  int? _trafficLevel;
-  Object? _shownRoutes;
-  int _shownSelected = -1;
-  Object? _shownPlaces;
-  Object? _shownDest;
-  int _hiddenSeg = -1;
 
   @override
   void didChangeDependencies() {
@@ -59,20 +45,12 @@ class _DriveScreenState extends State<DriveScreen> {
     final m = AppScope.of(context).monitor;
     _monitor = m;
     m.addListener(_onMonitor);
-    final nav = AppScope.of(context).nav;
-    _nav = nav;
-    nav.addListener(_onNav);
-    final ai = AppScope.of(context).assistant;
-    ai.onStartNavigation = _go;
-    ai.onStopNavigation = _stopNav;
-    // Ilova ochilishi bilan joylashuvga ruxsat so'raladi va xaritada turgan joy ko'rsatiladi.
     WidgetsBinding.instance.addPostFrameCallback((_) => m.showLocation());
   }
 
   @override
   void dispose() {
     _monitor?.removeListener(_onMonitor);
-    _nav?.removeListener(_onNav);
     _clock?.cancel();
     super.dispose();
   }
@@ -84,16 +62,16 @@ class _DriveScreenState extends State<DriveScreen> {
     final here = LatLng(p.latitude, p.longitude);
     if (!_centeredOnce) {
       _centeredOnce = true;
-      _map.move(here, 17);
+      _map.move(here, 16);
       return;
     }
     if (!_follow) return;
     final h = m.heading;
-    if (m.running && h != null) {
-      // Navigatsiya ko'rinishi: xarita harakat yo'nalishiga buriladi, mashina ekranning pastki qismida.
+    if (h != null && (m.running || m.speedKmh > 5)) {
+      // Navigatsiya ko'rinishi: xarita harakat yo'nalishiga buriladi, mashina ekranning pastrog'ida.
       final zoom = _map.camera.zoom;
       final mpp = 156543.03392 * math.cos(p.latitude * math.pi / 180) / math.pow(2, zoom);
-      final aheadM = _map.camera.nonRotatedSize.height * 0.22 * mpp;
+      final aheadM = _map.camera.nonRotatedSize.height * 0.18 * mpp;
       final c = const Distance().offset(here, aheadM, h);
       _map.moveAndRotate(c, zoom, -h);
     } else {
@@ -101,98 +79,12 @@ class _DriveScreenState extends State<DriveScreen> {
     }
   }
 
-  /// Marshrut, qidiruv natijalari va manzilni Yandex xaritasiga uzatish.
-  void _onNav() {
-    final nav = _nav;
-    if (nav == null || !yandexEnabled) return;
-    if (!identical(_shownRoutes, nav.routes) || _shownSelected != nav.selected) {
-      _shownRoutes = nav.routes;
-      _shownSelected = nav.selected;
-      _hiddenSeg = -1;
-      _ymap.showRoutes(nav.routes, nav.selected);
-      if (nav.routes.isNotEmpty && !nav.navigating) _ymap.fitPoints(nav.routes[nav.selected].points);
-    }
-    if (!identical(_shownPlaces, nav.places)) {
-      _shownPlaces = nav.places;
-      _ymap.showPlaces(nav.places);
-    }
-    final d = nav.destination;
-    if (!identical(_shownDest, d)) {
-      _shownDest = d;
-      _ymap.setDestination(d == null ? null : GeoPoint(d.lat!, d.lon!));
-    }
-    final seg = nav.guide?.segmentIndex ?? -1;
-    if (nav.navigating && seg > _hiddenSeg) {
-      _hiddenSeg = seg;
-      _ymap.hidePassed(seg);
-    }
-  }
-
-  void _openSearch([String? query]) {
-    final nav = AppScope.of(context).nav;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => SearchSheet(nav: nav, initialQuery: query),
-    );
-  }
-
-  Future<void> _go() async {
-    final s = AppScope.of(context);
-    s.nav.clearPlaces();
-    s.nav.startNavigation();
-    if (!s.monitor.running) await _toggle();
-    if (mounted) setState(() => _follow = true);
-    _ymap.recenter();
-  }
-
-  Future<void> _stopNav() async {
-    final s = AppScope.of(context);
-    s.nav.clear();
-    if (s.monitor.running) await _toggle();
-  }
-
-  /// Xaritada uzoq bosilganda: shu joyga borish yoki xavfli joy deb belgilash.
-  Future<void> _longTap(GeoPoint p) async {
-    final s = AppScope.of(context);
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.navigation),
-              title: const Text("Bu yerga yo'l"),
-              onTap: () => Navigator.pop(ctx, 'go'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.warning_amber_rounded, color: AppColors.amber),
-              title: const Text('Xavfli joy deb belgilash'),
-              onTap: () => Navigator.pop(ctx, 'hazard'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted) return;
-    if (choice == 'go') {
-      s.nav.choosePlace(Place(name: 'Tanlangan joy', point: p));
-    } else if (choice == 'hazard') {
-      await _markHazard(LatLng(p.lat, p.lon));
-    }
-  }
-
   void _recenter() {
     setState(() => _follow = true);
-    if (yandexEnabled) {
-      _ymap.recenter();
-      return;
-    }
     final p = _monitor?.position;
     if (p != null && _mapReady) {
-      _map.move(LatLng(p.latitude, p.longitude), math.max(_map.camera.zoom, 16));
+      _map.move(LatLng(p.latitude, p.longitude), math.max(_map.camera.zoom, 15.5));
+      _onMonitor();
     } else {
       _monitor?.showLocation();
     }
@@ -207,7 +99,7 @@ class _DriveScreenState extends State<DriveScreen> {
       s.crash.stop();
       await WakelockPlus.disable();
       if (summary == null || !mounted) return;
-      await showDialog<void>(context: context, builder: (_) => _TripSummaryDialog(summary: summary));
+      await showDialog<void>(context: context, builder: (_) => _TripSummaryDialog(summary: summary, curves: m.curvesPassed));
     } else {
       final ok = await m.start();
       if (!mounted) return;
@@ -217,7 +109,6 @@ class _DriveScreenState extends State<DriveScreen> {
       }
       s.crash.start();
       await WakelockPlus.enable();
-      setState(() => _follow = true);
       _recenter();
       _clock = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() {});
@@ -225,342 +116,178 @@ class _DriveScreenState extends State<DriveScreen> {
     }
   }
 
-  Future<void> _markHazard([LatLng? at]) async {
-    final m = AppScope.of(context).monitor;
-    final p = m.position;
-    final point = at ?? (p == null ? null : LatLng(p.latitude, p.longitude));
-    if (point == null) {
-      showMessage(context, 'Joylashuv hali aniqlanmadi. Xaritada joyni uzoq bosib belgilashingiz mumkin.', error: true);
-      return;
-    }
-    await showModalBottomSheet<void>(
+  void _openSettings() {
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => HazardSheet(point: point),
+      backgroundColor: AppColors.panel,
+      builder: (_) => const _SettingsSheet(),
     );
   }
-
-  Future<void> _hazardTapped(HazardMark h) async {
-    final m = AppScope.of(context).monitor;
-    final remove = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(h.title),
-        content: Text(
-          '${h.note.isEmpty ? '' : '${h.note}\n'}'
-          'Belgilangan: ${h.at.day.toString().padLeft(2, '0')}.${h.at.month.toString().padLeft(2, '0')}.${h.at.year}',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("O'chirish")),
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Yopish')),
-        ],
-      ),
-    );
-    if (remove == true) await m.removeHazard(h);
-  }
-
-  List<Marker> _buildRadarMarkers(List<RadarPoint> radars) => [
-        for (final r in radars)
-          Marker(
-            point: LatLng(r.lat, r.lon),
-            width: 26,
-            height: 26,
-            child: Container(
-              decoration: BoxDecoration(
-                color: r.isRadar ? AppColors.red : Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: r.isRadar ? Colors.white : AppColors.red, width: 2),
-                boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 3)],
-              ),
-              child: Icon(Icons.videocam, size: 14, color: r.isRadar ? Colors.white : AppColors.red),
-            ),
-          ),
-      ];
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final m = s.monitor;
-    _radarMarkers ??= _buildRadarMarkers(m.radars);
     return AnimatedBuilder(
-      animation: Listenable.merge([m, s.nav, s.weather]),
+      animation: Listenable.merge([m, s.road, s.weather]),
       builder: (context, _) {
         final p = m.position;
         final here = p == null ? null : LatLng(p.latitude, p.longitude);
-        final dest = s.nav.destination;
-        // Xarita och rangda: holat qatoridagi belgilar qora bo'lsin.
+        final a = m.ahead;
+        final danger = m.level == AlertLevel.danger;
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.dark,
-          child: Column(
-          children: [
-            Expanded(
-              child: Stack(
+          value: SystemUiOverlayStyle.light,
+          child: Stack(
+            children: [
+              FlutterMap(
+                mapController: _map,
+                options: MapOptions(
+                  initialCenter: here ?? _defaultCenter,
+                  initialZoom: here == null ? 12 : 16,
+                  minZoom: 4,
+                  maxZoom: 19,
+                  backgroundColor: AppColors.background,
+                  interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+                  onMapReady: () {
+                    _mapReady = true;
+                    _onMonitor();
+                  },
+                  onPositionChanged: (camera, hasGesture) {
+                    if (hasGesture && _follow) setState(() => _follow = false);
+                  },
+                ),
                 children: [
-                  if (yandexEnabled)
-                    YandexDriveMap(
-                      monitor: m,
-                      controller: _ymap,
-                      follow: _follow,
-                      navigating: s.nav.navigating,
-                      showTraffic: _traffic,
-                      onFollowChanged: (v) {
-                        if (_follow != v && mounted) setState(() => _follow = v);
-                      },
-                      onLongTap: _longTap,
-                      onTrafficLevel: (lv) {
-                        if (_trafficLevel != lv && mounted) setState(() => _trafficLevel = lv);
-                      },
-                      onRouteTap: s.nav.selectRoute,
-                      onPlaceTap: (pl) => s.nav.choosePlace(pl),
-                      onHazardTap: _hazardTapped,
-                    )
-                  else
-                  FlutterMap(
-                    mapController: _map,
-                    options: MapOptions(
-                      initialCenter: here ?? _defaultCenter,
-                      initialZoom: here == null ? 12 : 17,
-                      minZoom: 4,
-                      maxZoom: 19,
-                      interactionOptions: const InteractionOptions(
-                        flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                      ),
-                      onMapReady: () {
-                        _mapReady = true;
-                        _onMonitor();
-                      },
-                      onPositionChanged: (camera, hasGesture) {
-                        if (hasGesture && _follow) setState(() => _follow = false);
-                      },
-                      onLongPress: (_, point) => _markHazard(point),
-                    ),
-                    children: [
-                      // OpenStreetMap xaritasi (kalitsiz). Ko'rilgan joylar telefonda keshlanadi.
-                      TileLayer(
-                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'uz.saferoad.safe_road',
-                        maxNativeZoom: 19,
-                        maxZoom: 20,
-                      ),
-                      if (m.trail.length > 1)
-                        PolylineLayer(
-                          polylines: [
-                            Polyline(points: List.of(m.trail), strokeWidth: 6, color: const Color(0xCC1A73E8)),
-                          ],
+                  TileLayer(
+                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'uz.saferoad.safe_road',
+                    maxNativeZoom: 19,
+                    maxZoom: 20,
+                    tileBuilder: darkModeTileBuilder,
+                  ),
+                  if (a != null && a.path.length > 1)
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(
+                          points: a.path,
+                          strokeWidth: 16,
+                          color: AppColors.cyan.withValues(alpha: 0.18),
+                          strokeCap: StrokeCap.round,
+                          strokeJoin: StrokeJoin.round,
                         ),
-                      _ZoomGated(minZoom: 11, child: MarkerLayer(markers: _radarMarkers!)),
-                      MarkerLayer(
-                        markers: [
-                          for (final h in m.hazards)
-                            Marker(
-                              point: LatLng(h.lat, h.lon),
-                              width: 34,
-                              height: 34,
-                              child: GestureDetector(
-                                onTap: () => _hazardTapped(h),
-                                child: const Icon(Icons.warning_rounded, color: AppColors.amber, size: 34,
-                                    shadows: [Shadow(color: Colors.black54, blurRadius: 4)]),
-                              ),
+                        Polyline(
+                          points: a.path,
+                          strokeWidth: 5,
+                          color: AppColors.cyan,
+                          strokeCap: StrokeCap.round,
+                          strokeJoin: StrokeJoin.round,
+                        ),
+                        for (final c in a.curves)
+                          if (c.curve.severity >= 1)
+                            Polyline(
+                              points: a.slice(c.startM, c.endM),
+                              strokeWidth: 9,
+                              color: AppColors.severity(c.curve.severity),
+                              borderStrokeWidth: 2,
+                              borderColor: Colors.black,
+                              strokeCap: StrokeCap.round,
+                              strokeJoin: StrokeJoin.round,
                             ),
-                        ],
-                      ),
-                      if (dest != null)
-                        MarkerLayer(
-                          markers: [
+                      ],
+                    ),
+                  if (a != null)
+                    MarkerLayer(
+                      markers: [
+                        for (final c in a.curves)
+                          if (c.curve.severity >= 1 && c.advised != null)
                             Marker(
-                              point: LatLng(dest.lat!, dest.lon!),
+                              point: LatLng(c.apexLat, c.apexLon),
                               width: 44,
-                              height: 44,
-                              alignment: Alignment.topCenter,
-                              child: const Icon(Icons.location_on, color: AppColors.red, size: 44,
-                                  shadows: [Shadow(color: Colors.black54, blurRadius: 4)]),
+                              height: 30,
+                              rotate: true,
+                              child: _CurveBadge(value: c.advised!, color: AppColors.severity(c.curve.severity)),
                             ),
-                          ],
-                        ),
-                      if (here != null && p != null) ...[
-                        CircleLayer(
-                          circles: [
-                            CircleMarker(
-                              point: here,
-                              radius: p.accuracy.clamp(3, 150).toDouble(),
-                              useRadiusInMeter: true,
-                              color: const Color(0x221A73E8),
-                              borderColor: const Color(0x551A73E8),
-                              borderStrokeWidth: 1,
-                            ),
-                          ],
-                        ),
-                        MarkerLayer(
-                          markers: [
-                            Marker(
-                              point: here,
-                              width: 56,
-                              height: 56,
-                              child: _CarMarker(asset: m.avatar.asset, heading: m.heading),
-                            ),
-                          ],
-                        ),
                       ],
-                      const SimpleAttributionWidget(
-                        source: Text('© OpenStreetMap', style: TextStyle(fontSize: 11, color: Colors.black87)),
-                        backgroundColor: Color(0xB3FFFFFF),
-                      ),
-                    ],
-                  ),
-                  // Yuqorida: ogohlantirish, radar, GPS holati
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (s.nav.navigating && s.nav.guide != null) ...[
-                            ManeuverBanner(state: s.nav.guide!),
-                            const SizedBox(height: 6),
-                            if (s.nav.hazardAhead != null) ...[
-                              _Chip(text: s.nav.hazardAhead!, color: const Color(0xFFB45309)),
-                              const SizedBox(height: 6),
-                            ],
-                          ] else if (yandexEnabled && !s.nav.navigating && s.nav.routes.isEmpty && !s.nav.loadingRoute) ...[
-                            SearchBarPanel(onOpen: _openSearch),
-                            const SizedBox(height: 6),
-                          ],
-                          if (!yandexEnabled || m.level != AlertLevel.info)
-                            _AlertCard(level: m.level, title: m.title, subtitle: m.subtitle),
-                          if (m.radarKind != null) ...[
-                            const SizedBox(height: 6),
-                            _RadarBadge(kind: m.radarKind!, distance: m.radarDistance!, isRadar: m.radarIsRadar),
-                          ],
-                          if (m.error != null) ...[
-                            const SizedBox(height: 6),
-                            _Chip(text: m.error!, color: AppColors.red),
-                          ] else if (m.running) ...[
-                            const SizedBox(height: 6),
-                            Align(alignment: Alignment.centerLeft, child: _GpsStatusChip(monitor: m)),
-                          ],
-                        ],
-                      ),
                     ),
-                  ),
-                  // O'ngda: tugmalar
-                  Positioned(
-                    right: 10,
-                    bottom: 30,
-                    child: Column(
-                      children: [
-                        _MapButton(
-                          icon: Icons.auto_awesome,
-                          tooltip: 'AI yordamchi',
-                          onTap: () => showModalBottomSheet<void>(
-                            context: context,
-                            isScrollControlled: true,
-                            useSafeArea: true,
-                            builder: (_) => const AssistantSheet(),
+                  if (here != null && p != null)
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: here,
+                          width: 60,
+                          height: 60,
+                          child: Transform.rotate(
+                            angle: (m.heading ?? 0) * math.pi / 180,
+                            child: Image.asset(m.avatar.asset, width: 60, height: 60, filterQuality: FilterQuality.medium),
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        if (yandexEnabled) ...[
-                          TrafficButton(
-                            on: _traffic,
-                            level: _trafficLevel,
-                            onTap: () => setState(() => _traffic = !_traffic),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                        _MapButton(
-                          icon: Icons.add_location_alt_outlined,
-                          tooltip: 'Xavfli joyni belgilash',
-                          onTap: _markHazard,
-                        ),
-                        const SizedBox(height: 10),
-                        _MapButton(
-                          icon: _follow ? Icons.my_location : Icons.location_searching,
-                          tooltip: 'Turgan joyim',
-                          active: _follow,
-                          onTap: _recenter,
-                        ),
                       ],
                     ),
-                  ),
-                  // Chapda pastda: tezlik va tavsiya
-                  Positioned(
-                    left: 10,
-                    bottom: 22,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        _SpeedBox(
-                          speedKmh: m.speedKmh,
-                          hot: (m.advisedKmh != null && m.speedKmh > m.advisedKmh! + 3) ||
-                              (m.routeSpeedLimitKmh != null && m.speedKmh > m.routeSpeedLimitKmh! + 10),
-                        ),
-                        if (s.nav.navigating && m.routeSpeedLimitKmh != null) ...[
-                          const SizedBox(width: 8),
-                          SpeedSign(value: m.routeSpeedLimitKmh!.round(), size: 56),
-                        ],
-                        if (m.advisedKmh != null) ...[
-                          const SizedBox(width: 8),
-                          SpeedSign(value: m.advisedKmh, size: 64, pulse: m.speedKmh > m.advisedKmh! + 3),
-                        ],
-                      ],
-                    ),
-                  ),
                 ],
               ),
-            ),
-            if (s.nav.navigating)
-              NavBottomBar(state: s.nav.guide, onStop: _stopNav, onSearch: () => _openSearch('АЗС'))
-            else if (yandexEnabled && (s.nav.routes.isNotEmpty || s.nav.loadingRoute || s.nav.routeError != null))
-              RoutePanel(nav: s.nav, onGo: _go)
-            else if (dest != null || s.nav.pendingQuery != null)
-              _DestinationCard(nav: s.nav, here: here),
-            if (!s.nav.navigating && !(yandexEnabled && (s.nav.routes.isNotEmpty || s.nav.loadingRoute)))
-              _BottomPanel(monitor: m, onToggle: _toggle, onSettings: () => _openSettings(context)),
-          ],
+              // Xavf: butun ekran chetida qizil hoshiya.
+              if (danger)
+                IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(border: Border.all(color: AppColors.red, width: 8)),
+                  ),
+                ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _TopCard(monitor: m, road: s.road),
+                      const SizedBox(height: 8),
+                      _StatusRow(monitor: m, road: s.road),
+                      const Spacer(),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          _MapButton(icon: Icons.tune, tooltip: 'Sozlamalar', onTap: _openSettings),
+                          const SizedBox(width: 8),
+                          _MapButton(
+                            icon: _follow ? Icons.navigation : Icons.my_location,
+                            tooltip: 'Turgan joyim',
+                            onTap: _recenter,
+                            active: !_follow,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      _BottomPanel(monitor: m, onToggle: _toggle),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
     );
   }
-
-  void _openSettings(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const _SettingsSheet(),
-    );
-  }
 }
 
-/// Faqat yetarlicha yaqinlashtirilganda ko'rsatiladi (butun mamlakat ko'rinishida belgilar to'planib qolmasin).
-class _ZoomGated extends StatelessWidget {
-  const _ZoomGated({required this.minZoom, required this.child});
-  final double minZoom;
-  final Widget child;
+class _CurveBadge extends StatelessWidget {
+  const _CurveBadge({required this.value, required this.color});
+  final int value;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    final camera = MapCamera.of(context);
-    return camera.zoom < minZoom ? const SizedBox.shrink() : child;
-  }
-}
-
-/// Google Maps'dagi kabi ko'k nuqta; harakatlanayotganda yo'nalish strelkasi.
-/// "Men" belgisi: tanlangan mashina rasmi, harakat yo'nalishiga burilgan.
-class _CarMarker extends StatelessWidget {
-  const _CarMarker({required this.asset, required this.heading});
-  final String asset;
-  final double? heading;
-
-  @override
-  Widget build(BuildContext context) {
-    return Transform.rotate(
-      angle: (heading ?? 0) * math.pi / 180,
-      child: Image.asset(asset, width: 60, height: 60, filterQuality: FilterQuality.medium),
-    );
-  }
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+            color: const Color(0xFF060A10),
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: color, width: 2.5),
+            boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
+          ),
+          child: Text('$value', style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 14)),
+        ),
+      );
 }
 
 class _MapButton extends StatelessWidget {
@@ -571,273 +298,476 @@ class _MapButton extends StatelessWidget {
   final bool active;
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: const CircleBorder(),
-      elevation: 4,
-      child: IconButton(
-        tooltip: tooltip,
-        iconSize: 26,
-        padding: const EdgeInsets.all(12),
-        onPressed: onTap,
-        icon: Icon(icon, color: active ? const Color(0xFF1A73E8) : Colors.black87),
-      ),
-    );
-  }
-}
-
-class _SpeedBox extends StatelessWidget {
-  const _SpeedBox({required this.speedKmh, required this.hot});
-  final double speedKmh;
-  final bool hot;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 84,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: hot ? AppColors.red : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            speedKmh.round().toString(),
-            style: TextStyle(
-              fontSize: 34,
-              height: 1,
-              fontWeight: FontWeight.w900,
-              color: hot ? Colors.white : Colors.black,
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: Material(
+          color: AppColors.glass,
+          shape: const CircleBorder(side: BorderSide(color: AppColors.line)),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              width: 50,
+              height: 50,
+              child: Icon(icon, color: active ? AppColors.cyan : Colors.white, size: 24),
             ),
           ),
-          Text('km/soat', style: TextStyle(fontSize: 12, color: hot ? Colors.white : Colors.black54)),
-        ],
-      ),
-    );
-  }
+        ),
+      );
 }
 
-class _RadarBadge extends StatelessWidget {
-  const _RadarBadge({required this.kind, required this.distance, required this.isRadar});
-  final String kind;
-  final double distance;
-  final bool isRadar;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = isRadar ? Colors.white : Colors.black;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: isRadar ? AppColors.red : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.videocam, color: fg),
-          const SizedBox(width: 10),
-          Text('$kind ${distance.round()} m', style: TextStyle(color: fg, fontSize: 20, fontWeight: FontWeight.w800)),
-        ],
-      ),
+BoxDecoration _glass({Color border = AppColors.line, double width = 1}) => BoxDecoration(
+      color: AppColors.glass,
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: border, width: width),
+      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 6))],
     );
-  }
-}
 
-class _Chip extends StatelessWidget {
-  const _Chip({required this.text, required this.color});
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
-      child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 13)),
-    );
-  }
-}
-
-/// GPS holati: aniqlik, yo'nalish va eng yaqin radar — radar nima uchun aytilmayotganini tushunish uchun.
-class _GpsStatusChip extends StatelessWidget {
-  const _GpsStatusChip({required this.monitor});
+/// Tepadagi karta: keyingi burilish yoki holat.
+class _TopCard extends StatelessWidget {
+  const _TopCard({required this.monitor, required this.road});
   final DriveMonitor monitor;
+  final RoadService road;
 
   @override
   Widget build(BuildContext context) {
     final m = monitor;
-    final acc = m.gpsAccuracy;
-    final near = m.nearestRadarM;
-    final parts = <String>[
-      acc == null ? 'GPS kutilmoqda' : 'GPS ±${acc.round()} m',
-      if (!m.headingKnown) "yo'nalish: yuring",
-      if (near != null)
-        'eng yaqin radar/kamera ${near < 1000 ? '${near.round()} m' : '${(near / 1000).toStringAsFixed(1)} km'}',
-    ];
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: const Color(0xCC111317), borderRadius: BorderRadius.circular(8)),
-      child: Text(
-        parts.join(' · '),
-        style: TextStyle(color: acc != null && acc > 30 ? AppColors.amber : Colors.white, fontSize: 12),
+    final a = m.ahead;
+    final lvl = m.level;
+    final border = lvl == AlertLevel.danger
+        ? AppColors.red
+        : lvl == AlertLevel.warn
+            ? AppColors.orange
+            : AppColors.line;
+    Widget body;
+    if (m.error != null) {
+      body = _message(Icons.gps_off, AppColors.red, 'GPS ishlamayapti', m.error!);
+    } else if (m.position == null) {
+      body = _message(Icons.satellite, AppColors.cyan, 'GPS signali kutilmoqda', 'Ochiq joyda bir necha soniya kuting.',
+          spinner: true);
+    } else if (a == null) {
+      if (road.status == RoadDataStatus.loading || road.status == RoadDataStatus.idle) {
+        body = _message(Icons.map_outlined, AppColors.cyan, "Yo'l xaritasi yuklanmoqda…",
+            "Oldingi 2,5 km dagi yo'llar internetdan olinmoqda.", spinner: true);
+      } else if (road.status == RoadDataStatus.offline) {
+        body = _message(Icons.wifi_off, AppColors.orange, "Internet yo'q",
+            "${road.message ?? ''}\nHozircha burilish GPS izidan kuzatiladi.");
+      } else {
+        body = _message(Icons.alt_route, AppColors.muted, "Yo'l aniqlanmadi",
+            "Yo'lga chiqing va harakatlaning — yo'l avtomatik aniqlanadi.");
+      }
+    } else {
+      body = _CurveBody(monitor: m);
+    }
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      decoration: _glass(border: border, width: lvl == AlertLevel.info ? 1 : 2.5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (lvl != AlertLevel.info && m.title.isNotEmpty) ...[
+            _AlertBar(level: lvl, title: m.title, subtitle: m.subtitle),
+            const SizedBox(height: 10),
+          ],
+          body,
+        ],
       ),
+    );
+  }
+
+  static Widget _message(IconData icon, Color color, String title, String text, {bool spinner = false}) {
+    return Row(
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(16)),
+          child: spinner
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: CircularProgressIndicator(strokeWidth: 3, color: color),
+                )
+              : Icon(icon, color: color, size: 30),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(text.trim(), style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _AlertCard extends StatelessWidget {
-  const _AlertCard({required this.level, required this.title, required this.subtitle});
-
+class _AlertBar extends StatelessWidget {
+  const _AlertBar({required this.level, required this.title, required this.subtitle});
   final AlertLevel level;
   final String title;
   final String subtitle;
 
   @override
   Widget build(BuildContext context) {
-    final bg = switch (level) {
-      AlertLevel.danger => AppColors.red,
-      AlertLevel.warn => AppColors.amber,
-      AlertLevel.info => const Color(0xF01D2D4A),
-    };
-    final fg = level == AlertLevel.warn ? Colors.black : Colors.white;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(title, style: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.w800, height: 1.15)),
-          const SizedBox(height: 3),
-          Text(subtitle, style: TextStyle(color: fg, fontSize: 13)),
-        ],
-      ),
-    );
-  }
-}
-
-/// Tashqi ilovadan (Telegram va b.) kelgan yoki tanlangan manzil.
-class _DestinationCard extends StatelessWidget {
-  const _DestinationCard({required this.nav, required this.here});
-  final NavState nav;
-  final LatLng? here;
-
-  @override
-  Widget build(BuildContext context) {
-    final d = nav.destination;
-    String sub;
-    if (d == null) {
-      sub = "Manzil: ${nav.pendingQuery}";
-    } else if (here == null) {
-      sub = 'Joylashuvingiz aniqlanmoqda';
-    } else {
-      final km = const Distance().as(LengthUnit.Meter, here!, LatLng(d.lat!, d.lon!)) / 1000;
-      sub = "To'g'ri chiziq bo'yicha ${km < 10 ? km.toStringAsFixed(1) : km.round()} km";
-    }
+    final danger = level == AlertLevel.danger;
+    final c = danger ? AppColors.red : AppColors.orange;
     return Container(
-      color: AppColors.panel,
-      padding: const EdgeInsets.fromLTRB(14, 10, 6, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(14)),
       child: Row(
         children: [
-          const Icon(Icons.location_on, color: AppColors.red, size: 30),
+          Icon(danger ? Icons.warning_rounded : Icons.speed, color: Colors.black, size: 26),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(d?.label ?? (d == null ? 'Manzil' : 'Yuborilgan lokatsiya'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                Text(sub, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                Text(title, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 16)),
+                if (subtitle.isNotEmpty)
+                  Text(subtitle, style: const TextStyle(color: Colors.black87, fontSize: 12.5, fontWeight: FontWeight.w600)),
               ],
             ),
           ),
-          IconButton(tooltip: 'Bekor qilish', onPressed: nav.clear, icon: const Icon(Icons.close)),
         ],
       ),
     );
   }
 }
 
-class _BottomPanel extends StatelessWidget {
-  const _BottomPanel({required this.monitor, required this.onToggle, required this.onSettings});
+/// Keyingi burilish: shakli, masofasi, nomi, tavsiya tezlik; ostida 1,5 km lenta va keyingilari.
+class _CurveBody extends StatelessWidget {
+  const _CurveBody({required this.monitor});
   final DriveMonitor monitor;
-  final VoidCallback onToggle;
-  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
     final m = monitor;
-    return Container(
-      color: AppColors.background,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    final a = m.ahead!;
+    final cur = m.currentCurve;
+    final next = m.nextCurve;
+    // Burilishning ichida bo'lsak va keyingisi uzoq bo'lsa — joriy burilish ko'rsatiladi.
+    final inCurve = cur != null && cur.curve.severity >= 1 && (next == null || next.startM > 150);
+    final show = inCurve ? cur : next;
+    Widget hero;
+    if (show == null) {
+      hero = Row(
         children: [
-          if (m.running)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _mini('Masofa', '${(m.distanceM / 1000).toStringAsFixed(1)} km'),
-                  _mini('Vaqt', formatDuration(m.elapsed)),
-                  _mini('Baho', '${m.score}'),
-                  _mini('Ogohlantirish', '${m.warnings + m.dangerous}'),
-                ],
-              ),
+          const CurveGlyph(points: [], color: AppColors.green),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text("To'g'ri yo'l", style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.green)),
+                Text(
+                  a.length >= 1400
+                      ? 'Oldingi ${formatDistance(a.length)} da keskin burilish yo\'q'
+                      : 'Oldingi ${formatDistance(a.length)} da keskin burilish yo\'q (yo\'l davomi aniqlanmadi)',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                ),
+              ],
             ),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(54),
-                    backgroundColor: m.running ? AppColors.red : AppColors.amber,
-                    foregroundColor: m.running ? Colors.white : Colors.black,
-                  ),
-                  onPressed: onToggle,
-                  icon: Icon(m.running ? Icons.stop : Icons.play_arrow),
-                  label: Text(
-                    m.running ? 'Safarni tugatish' : 'Haydashni boshlash',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+        ],
+      );
+    } else {
+      final c = show.curve;
+      final col = AppColors.severity(c.severity);
+      hero = Row(
+        children: [
+          CurveGlyph(points: CurveGlyph.sliceFor(a.pts, c), color: col),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  inCurve ? 'Burilishdasiz' : formatDistance(show.startM),
+                  style: TextStyle(
+                    fontSize: inCurve ? 24 : 34,
+                    fontWeight: FontWeight.w900,
+                    height: 1.05,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
+                Text(curveTitle(c),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: col)),
+                const SizedBox(height: 2),
+                Text(
+                  'R ${c.radius.round()} m · ${c.turnDeg.round()}°'
+                  '${c.seriesNext ? ' · ketma-ket' : ''} · ${show.surfaceName.toLowerCase()}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            children: [
+              SpeedSign(value: show.advised, size: 70, pulse: true),
+              const SizedBox(height: 3),
+              const Text('tavsiya', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+            ],
+          ),
+        ],
+      );
+    }
+    final later = <CurveView>[
+      for (final c in a.curves)
+        if (!identical(c, show) && c.startM > (show?.startM ?? 0) && c.curve.severity >= 1) c,
+    ].take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        hero,
+        const SizedBox(height: 12),
+        RoadStrip(curves: a.curves, length: a.length),
+        if (later.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Text('Keyin:', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              const SizedBox(width: 6),
+              for (final c in later) ...[
+                _NextChip(view: c),
+                const SizedBox(width: 6),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _NextChip extends StatelessWidget {
+  const _NextChip({required this.view});
+  final CurveView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final col = AppColors.severity(view.curve.severity);
+    return Flexible(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        decoration: BoxDecoration(
+          color: col.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: col.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(view.curve.left ? Icons.turn_left : Icons.turn_right, size: 16, color: col),
+            const SizedBox(width: 3),
+            Flexible(
+              child: Text(
+                '${formatDistance(view.startM)}${view.advised == null ? '' : ' · ${view.advised}'}',
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
-              const SizedBox(width: 10),
-              IconButton.filledTonal(
-                tooltip: 'Sozlamalar va safar jurnali',
-                iconSize: 28,
-                padding: const EdgeInsets.all(13),
-                onPressed: onSettings,
-                icon: const Icon(Icons.tune),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusRow extends StatelessWidget {
+  const _StatusRow({required this.monitor, required this.road});
+  final DriveMonitor monitor;
+  final RoadService road;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = monitor;
+    final acc = m.gpsAccuracy;
+    final gpsOk = acc != null && acc <= 20;
+    final online = road.status == RoadDataStatus.ready;
+    return Row(
+      children: [
+        _Pill(
+          icon: gpsOk ? Icons.gps_fixed : Icons.gps_not_fixed,
+          text: acc == null ? 'GPS' : 'GPS ±${acc.round()} m',
+          color: gpsOk ? AppColors.green : AppColors.orange,
+        ),
+        const SizedBox(width: 6),
+        _Pill(
+          icon: online ? Icons.cloud_done : (road.loading ? Icons.cloud_download : Icons.cloud_off),
+          text: online ? 'Yo\'l xaritasi' : (road.loading ? 'Yuklanmoqda' : 'Internet yo\'q'),
+          color: online ? AppColors.cyan : (road.loading ? AppColors.muted : AppColors.orange),
+        ),
+        const Spacer(),
+        const Text('© OpenStreetMap', style: TextStyle(fontSize: 10, color: Colors.white70)),
+      ],
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.icon, required this.text, required this.color});
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: AppColors.glass,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 5),
+            Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      );
+}
+
+class _BottomPanel extends StatelessWidget {
+  const _BottomPanel({required this.monitor, required this.onToggle});
+  final DriveMonitor monitor;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = monitor;
+    final a = m.ahead;
+    final speed = m.speedKmh.round();
+    final target = m.currentCurve?.advised ?? m.nextCurve?.advised;
+    final speedColor = m.level == AlertLevel.danger
+        ? AppColors.red
+        : (target != null && speed > target + 5)
+            ? AppColors.orange
+            : AppColors.green;
+    final w = AppScope.of(context).weather.current;
+    final g = m.grade;
+    final chips = <Widget>[
+      if (a != null) ...[
+        InfoChip(
+          icon: Icons.texture,
+          text: a.surfaceLabel,
+          color: a.surfaceKind == SurfaceKind.gravel || a.surfaceKind == SurfaceKind.dirt ? AppColors.orange : null,
+        ),
+        if (a.maxSpeed != null) InfoChip(icon: Icons.speed, text: 'Cheklov ${a.maxSpeed}'),
+        if (a.lanes != null) InfoChip(icon: Icons.view_week_outlined, text: '${a.lanes} qator'),
+      ],
+      if (w != null)
+        InfoChip(
+          icon: w.dangerous ? Icons.ac_unit : (w.surfaceId == 'wet' ? Icons.water_drop : Icons.wb_sunny_outlined),
+          text: w.label,
+          color: w.dangerous ? AppColors.red : (w.surfaceId == 'wet' ? AppColors.yellow : null),
+        ),
+      if (g != null && a != null)
+        InfoChip(
+          icon: g.nowGrade < 0 ? Icons.trending_down : Icons.trending_up,
+          text: g.label,
+          color: g.nowGrade <= -0.06 ? AppColors.orange : null,
+        ),
+      if (a != null && a.roundaboutAtM != null && a.roundaboutAtM! < 1000)
+        InfoChip(icon: Icons.loop, text: 'Halqa ${formatDistance(a.roundaboutAtM!)}', color: AppColors.yellow),
+      if (a != null && a.unpavedAtM != null)
+        InfoChip(
+          icon: Icons.warning_amber_rounded,
+          text: '${a.unpavedKind == SurfaceKind.dirt ? 'Tuproq' : "Shag'al"} ${formatDistance(a.unpavedAtM!)}',
+          color: AppColors.orange,
+        ),
+      if (a != null && a.bridgeAtM != null)
+        InfoChip(icon: Icons.water, text: "Ko'prik ${formatDistance(a.bridgeAtM!)}"),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: _glass(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SpeedDial(speed: speed, color: speedColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      a?.roadTitle ?? (m.running ? 'Yo\'l aniqlanmoqda' : 'Safe Road — burilish yordamchisi'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
+                    if (a != null && a.roadTitle != a.roadType)
+                      Text(a.roadType, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 6, runSpacing: 6, children: chips),
+                  ],
+                ),
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          if (m.running)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${formatDuration(m.elapsed)} · ${(m.distanceM / 1000).toStringAsFixed(1)} km · '
+                    'burilishlar ${m.curvesPassed}',
+                    style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                  ),
+                ),
+                SizedBox(
+                  height: 50,
+                  child: OutlinedButton.icon(
+                    onPressed: onToggle,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.red,
+                      side: const BorderSide(color: AppColors.red, width: 2),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    icon: const Icon(Icons.stop_rounded),
+                    label: const Text("To'xtatish", style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  ),
+                ),
+              ],
+            )
+          else
+            SizedBox(
+              height: 56,
+              child: FilledButton.icon(
+                onPressed: onToggle,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.cyan,
+                  foregroundColor: Colors.black,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                ),
+                icon: const Icon(Icons.play_arrow_rounded, size: 30),
+                label: const Text('Safarni boshlash', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+              ),
+            ),
         ],
       ),
     );
   }
-
-  Widget _mini(String label, String value) => Column(
-        children: [
-          Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          Text(label, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-        ],
-      );
 }
 
-/// Sozlamalar: transport, yo'l holati, radar rejimi, ovozni sinash, safar ko'rsatkichlari va jurnali.
 class _SettingsSheet extends StatefulWidget {
   const _SettingsSheet();
 
@@ -850,6 +780,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final m = s.monitor;
+    final voiceReady = s.alerts.hasClips(const ['d300', 'turn_r2', 'speed', 'n40']);
     return AnimatedBuilder(
       animation: m,
       builder: (context, _) => ListView(
@@ -860,39 +791,75 @@ class _SettingsSheetState extends State<_SettingsSheet> {
           const SizedBox(height: 14),
           const Text('Mashinangiz', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text('${m.avatar.title}${m.avatar.models.isEmpty ? '' : ' (${m.avatar.models})'}',
-              style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+          Text(
+            '${m.avatar.title}${m.avatar.models.isEmpty ? '' : ' (${m.avatar.models})'} — '
+            'xavfsiz tezlik shu transport turi uchun hisoblanadi',
+            style: const TextStyle(color: AppColors.muted, fontSize: 13),
+          ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 92,
+            height: 88,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                for (final a in carAvatars)
+                for (final av in carAvatars)
                   GestureDetector(
                     onTap: () async {
-                      await s.store.setAvatar(a.id);
+                      await s.store.setAvatar(av.id);
                       m.refresh();
                       if (mounted) setState(() {});
                     },
                     child: Container(
-                      width: 76,
+                      width: 72,
                       margin: const EdgeInsets.only(right: 8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF8E98A3),
+                        color: AppColors.panel2,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: a.id == s.store.avatarId ? AppColors.amber : Colors.transparent,
-                          width: 3,
-                        ),
+                        border: Border.all(color: av.id == s.store.avatarId ? AppColors.cyan : AppColors.line, width: 2.5),
                       ),
-                      child: Image.asset(a.asset, fit: BoxFit.contain),
+                      child: Image.asset(av.asset, fit: BoxFit.contain),
                     ),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: s.alerts.enabled,
+            title: const Text('Ovozli xabarlar'),
+            subtitle: Text(
+              voiceReady
+                  ? "Burilish, masofa va tavsiya tezlik o'zbekcha aytiladi."
+                  : "Hozircha signal va «Tezlikni pasaytiring» ovozi; to'liq iboralar keyingi versiyada.",
+              style: const TextStyle(fontSize: 12),
+            ),
+            onChanged: (v) async {
+              s.alerts.enabled = v;
+              await s.store.setVoiceEnabled(v);
+              if (mounted) setState(() {});
+            },
+          ),
+          OutlinedButton.icon(
+            onPressed: () => s.alerts.say(CurveAnnouncer.introPhrase([
+              CurveView(
+                curve: _demoCurve,
+                apexLat: 0,
+                apexLon: 0,
+                advised: 40,
+                limitKmh: 55,
+                rollsFirst: false,
+                surfaceName: '',
+              ),
+            ], 60)),
+            icon: const Icon(Icons.volume_up),
+            label: const Text('Ovozni sinash'),
+          ),
+          const Text(
+            'Eshitilmasa, telefonning media (musiqa) ovozini baland qiling.',
+            style: TextStyle(color: AppColors.muted, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(
@@ -901,75 +868,45 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             ),
             title: Text("Yo'l holati: ${s.weather.current?.label ?? 'aniqlanmoqda'}"),
             subtitle: const Text(
-              "Ob-havoga qarab avtomatik aniqlanadi: muz, qor yoki yomg'ir bo'lsa xavfsiz tezlik kamayadi.",
+              "Ob-havodan avtomatik: muz, qor yoki yomg'ir bo'lsa tavsiya tezlik kamayadi.",
               style: TextStyle(fontSize: 12),
             ),
           ),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            initialValue: s.store.radarMode,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: 'Radar va kamera ogohlantirishi',
-              helperText: m.radars.isEmpty
-                  ? 'Radarlar bazasi yuklanmadi'
-                  : "Bazada ${m.radars.length} ta joy (IIV ro'yxati, 2025-yil yanvar)",
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.map_outlined, color: AppColors.muted),
+            title: Text("Yo'l xaritasi: ${s.road.wayCount} ta yo'l telefonda"),
+            subtitle: const Text(
+              "OpenStreetMap'dan internet orqali olinadi va saqlanadi: shu yo'ldan qayta yurganda internetsiz ham ishlaydi.",
+              style: TextStyle(fontSize: 12),
             ),
-            items: const [
-              DropdownMenuItem(value: 'all', child: Text('Radar va kameralar')),
-              DropdownMenuItem(value: 'radar', child: Text('Faqat radarlar')),
-              DropdownMenuItem(value: 'off', child: Text("O'chiq")),
-            ],
-            onChanged: (v) async {
-              if (v == null) return;
-              await s.store.setRadarMode(v);
-              if (mounted) setState(() {});
-            },
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => s.alerts.voice('radar100', fallbackText: 'Yuz metrdan keyin radar'),
-            icon: const Icon(Icons.volume_up),
-            label: const Text('Ovozni sinash: «Yuz metrdan keyin radar»'),
-          ),
-          const Text(
-            'Eshitilmasa, telefonning media ovozini (musiqa ovozini) baland qiling.',
-            style: TextStyle(color: AppColors.muted, fontSize: 12),
-          ),
-          if (!yandexEnabled)
-            const Padding(
-              padding: EdgeInsets.only(top: 10),
-              child: Text(
-                "Probka, qidiruv va marshrut Yandex xaritasi kaliti qo'shilgach ishlaydi.",
-                style: TextStyle(color: AppColors.muted, fontSize: 12),
-              ),
-            ),
-          const SizedBox(height: 18),
           Text(m.running ? 'Joriy safar' : 'Oxirgi safar', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Row(
             children: [
               Expanded(child: StatTile(label: 'Haydash bahosi', value: '${m.score}')),
               const SizedBox(width: 8),
-              Expanded(child: StatTile(label: 'Masofa', value: '${(m.distanceM / 1000).toStringAsFixed(2)} km')),
+              Expanded(child: StatTile(label: 'Masofa', value: '${(m.distanceM / 1000).toStringAsFixed(1)} km')),
               const SizedBox(width: 8),
-              Expanded(child: StatTile(label: 'Eng yuqori', value: '${m.maxSpeedKmh.round()} km/soat')),
+              Expanded(child: StatTile(label: 'Burilishlar', value: '${m.curvesPassed}')),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
+              Expanded(child: StatTile(label: 'Eng yuqori', value: '${m.maxSpeedKmh.round()} km/soat')),
+              const SizedBox(width: 8),
               Expanded(child: StatTile(label: 'Ogohlantirish', value: '${m.warnings}')),
               const SizedBox(width: 8),
               Expanded(child: StatTile(label: 'Xavfli holat', value: '${m.dangerous}')),
-              const SizedBox(width: 8),
-              Expanded(child: StatTile(label: 'Xavfli joylar', value: '${m.hazards.length}')),
             ],
           ),
           if (m.events.isNotEmpty) ...[
             const SizedBox(height: 16),
             const Text('Safar jurnali', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            for (final e in m.events.reversed.take(10))
+            for (final e in m.events.reversed.take(12))
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
@@ -983,9 +920,8 @@ class _SettingsSheetState extends State<_SettingsSheet> {
           ],
           const SizedBox(height: 12),
           const Text(
-            "Telefonni ushlagichga mahkamlang. Ilova ovoz va tebranish bilan ogohlantiradi, yo'lda ekranga qaramang. "
-            "Xavfli joyni belgilash uchun xaritada joyni uzoq bosing yoki o'ngdagi tugmani bosing. "
-            "Xarita uchun internet kerak; radar, burilish va boshqa ogohlantirishlar internetsiz ishlaydi.",
+            "Telefonni ushlagichga mahkamlang va safarni boshlang. Ilova oldindagi burilishni, uning keskinligini "
+            "va qaysi tezlikda o'tish kerakligini oldindan aytadi. Yo'l xaritasi uchun internet kerak.",
             style: TextStyle(color: AppColors.muted, fontSize: 13),
           ),
         ],
@@ -995,15 +931,19 @@ class _SettingsSheetState extends State<_SettingsSheet> {
 
   static Color _eventColor(String kind) {
     if (kind == 'skid_risk' || kind == 'rollover_risk' || kind == 'crash_detected') return AppColors.red;
-    if (kind == 'warning' || kind == 'zone_speeding') return AppColors.amber;
+    if (kind == 'warning') return AppColors.amber;
     return AppColors.blue;
   }
 }
 
+/// Ovozni sinash uchun namunaviy burilish: 300 m dan keyin o'ngga keskin.
+final _demoCurve = RoadCurve(startM: 300, endM: 360, apexM: 330, radius: 60, turnDeg: 80, left: false, severity: 2);
+
 class _TripSummaryDialog extends StatelessWidget {
-  const _TripSummaryDialog({required this.summary});
+  const _TripSummaryDialog({required this.summary, required this.curves});
 
   final TripSummary summary;
+  final int curves;
 
   @override
   Widget build(BuildContext context) {
@@ -1021,94 +961,12 @@ class _TripSummaryDialog extends StatelessWidget {
           row('Vaqt', formatDuration(Duration(seconds: summary.durationS))),
           row("O'rtacha tezlik", '${summary.avgSpeedKmh.round()} km/soat'),
           row('Eng yuqori tezlik', '${summary.maxSpeedKmh.round()} km/soat'),
+          row("O'tilgan burilishlar", '$curves'),
           row('Ogohlantirishlar', '${summary.warnings}'),
           row('Xavfli holatlar', '${summary.dangerousEvents}'),
         ],
       ),
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Yopish'))],
-    );
-  }
-}
-
-/// Xavfli joyni belgilash: turi va izoh. Telefonda saqlanadi, xaritada ko'rinadi va
-/// keyingi safar shu joyga yaqinlashganda ogohlantiriladi.
-class HazardSheet extends StatefulWidget {
-  const HazardSheet({super.key, required this.point});
-  final LatLng point;
-
-  @override
-  State<HazardSheet> createState() => _HazardSheetState();
-}
-
-class _HazardSheetState extends State<HazardSheet> {
-  String _type = hazardTypes.keys.first;
-  final _text = TextEditingController();
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final m = AppScope.of(context).monitor;
-    await m.addHazard(HazardMark(
-      lat: widget.point.latitude,
-      lon: widget.point.longitude,
-      type: _type,
-      note: _text.text.trim(),
-      at: DateTime.now(),
-    ));
-    if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.pop(context);
-    messenger.showSnackBar(const SnackBar(content: Text('Xavfli joy xaritaga belgilandi.')));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(left: 16, right: 16, top: 16, bottom: MediaQuery.of(context).viewInsets.bottom + 16),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Xavfli joyni belgilash', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
-            const Text(
-              "Joy telefonda saqlanadi. Keyingi safarlarda shu joyga yaqinlashganda ilova ogohlantiradi.",
-              style: TextStyle(color: AppColors.muted, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final e in hazardTypes.entries)
-                  ChoiceChip(
-                    label: Text(e.value),
-                    selected: _type == e.key,
-                    onSelected: (_) => setState(() => _type = e.key),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _text,
-              maxLength: 200,
-              maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Izoh (ixtiyoriy)', hintText: "Masalan: o'ng bo'lakda katta chuqur"),
-            ),
-            const SizedBox(height: 8),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-              onPressed: _save,
-              child: const Text('Saqlash'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
