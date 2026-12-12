@@ -510,10 +510,11 @@ class _CurveBody extends StatelessWidget {
                     ),
                   ),
                 ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(curveTitle(c), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: col)),
+                Text(
+                  curveTitle(c),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: compact ? 15 : 17, fontWeight: FontWeight.w800, color: col, height: 1.1),
                 ),
                 const SizedBox(height: 2),
                 Text(
