@@ -63,10 +63,11 @@ class RoadService extends ChangeNotifier {
   static const double needAround = 1600;
   static const List<String> endpoints = [
     'https://overpass-api.de/api/interpreter',
-    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
     'https://overpass.private.coffee/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
   ];
+  static const int raceCount = 3;
   static const String highwayFilter = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|'
       'living_street|track|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)\$';
 
@@ -171,16 +172,16 @@ class RoadService extends ChangeNotifier {
     final q = '[out:json][timeout:25];'
         'way["highway"~"$highwayFilter"](${f(lat - dLat)},${f(lon - dLon)},${f(lat + dLat)},${f(lon + dLon)});'
         'out geom;';
-    // Serverlar ba'zan band bo'ladi (javob 30–40 s): ikkitasiga birdan so'rov yuboriladi,
-    // birinchi kelgan javob olinadi; ikkalasi ham xato bersa, qolganlari ketma-ket sinaladi.
-    final first = [_endpoint % endpoints.length, (_endpoint + 1) % endpoints.length];
+    // Serverlar ba'zan band bo'ladi (javob 30–40 s yoki 504): uchtasiga birdan so'rov yuboriladi,
+    // birinchi kelgan javob olinadi; hammasi xato bersa, qolgani sinaladi.
+    final first = [for (var k = 0; k < raceCount; k++) (_endpoint + k) % endpoints.length];
     try {
       return await _race([for (final i in first) _fetchFrom(i, q)]);
     } catch (e) {
       debugPrint('SR road race failed: $e');
     }
     Object? lastErr;
-    for (var k = 2; k < endpoints.length; k++) {
+    for (var k = raceCount; k < endpoints.length; k++) {
       try {
         return await _fetchFrom((_endpoint + k) % endpoints.length, q);
       } catch (e) {
