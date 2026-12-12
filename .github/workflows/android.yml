@@ -39,6 +39,9 @@ jobs:
           python3 ci/patch_android.py > ../out/AndroidManifest.xml
           cat android/app/build.gradle* > ../out/app-build-gradle.txt
           mkdir -p ~/.android && cp ci/debug.keystore ~/.android/debug.keystore
+          # Yangilangan ildiz sertifikatlari: eski Android'da ham Overpass/Open-Meteo'ga ulanish uchun.
+          cp /etc/ssl/certs/ca-certificates.crt assets/certs/cacert.pem
+          grep -c "BEGIN CERTIFICATE" assets/certs/cacert.pem
 
       - name: Paketlar
         working-directory: mobile

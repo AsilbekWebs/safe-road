@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 
 import '../core/road_weather.dart';
+import 'net.dart';
 
 /// Joriy joydagi ob-havoni Open-Meteo'dan oladi (bepul, kalitsiz) va yo'l holatini aniqlaydi.
 /// Har 20 daqiqada yoki 15 km dan ko'p yurilganda yangilanadi.
@@ -29,7 +29,7 @@ class WeatherService extends ChangeNotifier {
         'forecast_hours': '1',
         'timezone': 'auto',
       });
-      final res = await http.get(uri).timeout(const Duration(seconds: 12));
+      final res = await Net.get(uri, timeout: const Duration(seconds: 12));
       if (res.statusCode != 200) return;
       final j = jsonDecode(res.body) as Map<String, dynamic>;
       final c = j['current'] as Map<String, dynamic>;

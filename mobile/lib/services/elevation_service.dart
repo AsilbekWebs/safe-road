@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
+
+import 'net.dart';
 
 /// Oldindagi yo'l nishabligi (qiyalik/pastlik), Open-Meteo balandlik ma'lumoti bo'yicha (bepul, kalitsiz).
 class GradeInfo {
@@ -52,7 +53,7 @@ class ElevationService {
         'latitude': lats.map((v) => v.toStringAsFixed(5)).join(','),
         'longitude': lons.map((v) => v.toStringAsFixed(5)).join(','),
       });
-      final res = await http.get(uri).timeout(const Duration(seconds: 12));
+      final res = await Net.get(uri, timeout: const Duration(seconds: 12));
       if (res.statusCode != 200) return null;
       final j = jsonDecode(res.body) as Map<String, dynamic>;
       final e = j['elevation'] as List?;

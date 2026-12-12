@@ -5,3 +5,4 @@ ios/
 .metadata
 .flutter-plugins*
 pubspec.lock
+assets/certs/cacert.pem

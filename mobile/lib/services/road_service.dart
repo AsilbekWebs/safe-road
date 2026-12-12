@@ -4,10 +4,10 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/road_graph.dart';
+import 'net.dart';
 
 enum RoadDataStatus { idle, loading, ready, offline }
 
@@ -184,6 +184,7 @@ class RoadService extends ChangeNotifier {
       try {
         return await _fetchFrom((_endpoint + k) % endpoints.length, q);
       } catch (e) {
+        debugPrint('SR road source failed: $e');
         lastErr = e;
       }
     }
@@ -192,10 +193,10 @@ class RoadService extends ChangeNotifier {
   }
 
   Future<List<OsmWay>> _fetchFrom(int i, String q) async {
-    final res = await http
-        .post(Uri.parse(endpoints[i]),
-            headers: const {'User-Agent': 'SafeRoad/0.4 (uz.saferoad.safe_road; Android)'}, body: {'data': q})
-        .timeout(const Duration(seconds: 50));
+    final res = await Net.post(Uri.parse(endpoints[i]),
+        headers: const {'User-Agent': 'SafeRoad/0.4 (uz.saferoad.safe_road; Android)'},
+        body: {'data': q},
+        timeout: const Duration(seconds: 50));
     if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode} (${endpoints[i]})');
     final body = res.body;
     if (!body.trimLeft().startsWith('{')) {
@@ -216,6 +217,7 @@ class RoadService extends ChangeNotifier {
       f.then((v) {
         if (!c.isCompleted) c.complete(v);
       }, onError: (Object e) {
+        debugPrint('SR road source failed: $e');
         if (++failed == futures.length && !c.isCompleted) c.completeError(e);
       });
     }
