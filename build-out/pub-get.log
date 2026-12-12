@@ -1,0 +1,15 @@
+Resolving dependencies...
+Downloading packages...
+  flutter_lints 4.0.0 (6.0.0 available)
+  geolocator 13.0.4 (14.2.0 available)
+  geolocator_android 4.6.2 (5.3.0 available)
+  geolocator_windows 0.2.5 (0.3.0 available)
+  latlong2 0.9.1 (0.10.1 available)
+  lints 4.0.0 (6.1.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  sensors_plus 6.1.2 (7.1.1 available)
+  test_api 0.7.14 (0.7.16 available)
+  vector_math 2.4.3 (2.4.4 available)
+Got dependencies!
+10 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.

@@ -1,0 +1,45 @@
+
+::group::✅ Passing tests
+✅ /home/runner/work/safe-road/safe-road/mobile/test/widget_test.dart: Tezlik belgisi qiymatni ko'rsatadi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_announcer_test.dart: Ovozli xabarlar 60 km/soatda 300 m qolganda aytiladi, bir marta
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_announcer_test.dart: Ovozli xabarlar Tezlik kamaymasa, yaqinlashganda "Tezlikni pasaytiring"
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_announcer_test.dart: Ovozli xabarlar Sekin ketayotganda tezlik aytilmaydi (yumshoq burilish uchun)
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_announcer_test.dart: Ovozli xabarlar Ketma-ket burilishlar bitta xabar
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_announcer_test.dart: Ovozli xabarlar Joyida turganda gapirmaydi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_announcer_test.dart: Ovozli xabarlar Sonlar
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_info_test.dart: Qoplama turi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_info_test.dart: Tezlik cheklovi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_info_test.dart: Shag'al yo'lda ishqalanish kamroq
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_graph_test.dart: Yo'l grafi Shimolga ketayotgan mashina yo'lning davomiga (bir xil raqamli) o'tadi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_graph_test.dart: Yo'l grafi Janubga harakat — teskari yo'nalish
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_graph_test.dart: Yo'l grafi Bir tomonlama yo'lga teskari yo'nalishda moslanmaydi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_graph_test.dart: Yo'l grafi Ilon izi cho'qqisida bo'lingan yo'l ham davom ettiriladi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_graph_test.dart: Yo'l grafi Aylanma harakat oldindan aniqlanadi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_graph_test.dart: Yo'l grafi Ixcham kesh formati
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_graph_test.dart: Yo'l grafi Overpass javobi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_weather_test.dart: quruq va iliq
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_weather_test.dart: yomg'ir — ho'l
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_weather_test.dart: 0°C atrofida yog'in — muz xavfi va ogohlantirish
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_weather_test.dart: muzlovchi yomg'ir kodi — muz
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_weather_test.dart: qor
+✅ /home/runner/work/safe-road/safe-road/mobile/test/road_weather_test.dart: quruq, lekin sovuq — ehtiyot uchun ho'l deb olinadi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_detector_test.dart: Burilishlarni aniqlash To'g'ri yo'lda burilish yo'q
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_detector_test.dart: Burilishlarni aniqlash R=60 m, 90° o'ngga, 300 m dan keyin
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_detector_test.dart: Burilishlarni aniqlash R=150 m chapga — oddiy burilish
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_detector_test.dart: Burilishlarni aniqlash Juda yumshoq (R=500 m) burilish hisobga olinmaydi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_detector_test.dart: Burilishlarni aniqlash S-shakl: ikki burilish ketma-ket
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_detector_test.dart: Burilishlarni aniqlash Ilon izi (R=20 m, 170°) — juda keskin
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_detector_test.dart: Burilishlarni aniqlash Bitta tugunda 90° burilish (chorraha burchagi)
+✅ /home/runner/work/safe-road/safe-road/mobile/test/curve_detector_test.dart: Burilishlarni aniqlash Qayta nuqtalash: 5 m oraliq
+✅ /home/runner/work/safe-road/safe-road/mobile/test/speed_filter_test.dart: joyida turibdi, telefon 1,4 m/s (5 km/soat) shovqin beradi: 0 ko'rsatiladi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/speed_filter_test.dart: telefon 0 beradi, nuqtalar 4 m sakraydi: 0
+✅ /home/runner/work/safe-road/safe-road/mobile/test/speed_filter_test.dart: haydayapti: telefon tezligi o'zgarmay beriladi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/speed_filter_test.dart: tezlik bermaydigan qurilma (emulyator): masofa va vaqtdan, shovqin esa 0
+✅ /home/runner/work/safe-road/safe-road/mobile/test/physics_test.dart: Burilish fizikasi (backend testlari bilan bir xil qiymatlar) Ho'l asfalt, R = 100 m, yengil avtomobil
+✅ /home/runner/work/safe-road/safe-road/mobile/test/physics_test.dart: Burilish fizikasi (backend testlari bilan bir xil qiymatlar) Yuklangan yuk mashinasi quruq yo'lda avval ag'dariladi
+✅ /home/runner/work/safe-road/safe-road/mobile/test/physics_test.dart: Burilish fizikasi (backend testlari bilan bir xil qiymatlar) To'xtash yo'li 100 km/soat, quruq
+✅ /home/runner/work/safe-road/safe-road/mobile/test/physics_test.dart: Burilish fizikasi (backend testlari bilan bir xil qiymatlar) Tavsiya kamida 5 km/soat, cheksizda null
+✅ /home/runner/work/safe-road/safe-road/mobile/test/physics_test.dart: Charchoq Median va xulosa
+::endgroup::
+
+🎉 40 tests passed.

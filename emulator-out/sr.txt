@@ -1,0 +1,356 @@
+12-12 14:00:48.235 E/flutter ( 3826): [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+12-12 14:00:48.235 E/flutter ( 3826): [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+12-12 14:00:48.255 I/flutter ( 3826): [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-12 14:00:48.617 D/FlutterGeolocator( 3826): Creating service.
+12-12 14:00:48.618 D/FlutterGeolocator( 3826): Binding to location service.
+12-12 14:00:48.649 D/FlutterGeolocator( 3826): Flutter engine connected. Connected engine count 1
+12-12 14:00:48.657 I/flutter ( 3826): SR voice clips: 1
+12-12 14:00:50.350 E/FlutterGeolocator( 3826): Geolocator position updates started
+12-12 14:00:55.153 I/flutter ( 3826): SR pos 41.11091,70.49840 v=0 h=null acc=5 road=idle/0 match=- d=- curves=0 next=-
+12-12 14:00:55.691 I/flutter ( 3826): SR weather Sovuq (-9°C), ko'priklarda muz bo'lishi mumkin
+12-12 14:00:55.890 I/flutter ( 3826): SR net: sertifikatlar to'plami yuklandi (180744 bayt)
+12-12 14:00:55.890 I/flutter ( 3826): SR net: HandshakeException: Handshake error in client (OS Error: 
+12-12 14:00:55.890 I/flutter ( 3826): 	CERTIFICATE_VERIFY_FAILED: self signed certificate in certificate chain(handshake.cc:319)) — ilova sertifikatlari bilan qayta
+12-12 14:00:55.989 I/flutter ( 3826): SR road source failed: Exception: JSON emas (https://overpass.private.coffee/api/interpreter): <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/T
+12-12 14:00:56.874 I/flutter ( 3826): SR road source failed: Exception: HTTP 504 (https://maps.mail.ru/osm/tools/overpass/api/interpreter)
+12-12 14:00:58.071 I/flutter ( 3826): SR pos 41.11091,70.49840 v=0 h=null acc=4 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:01.051 I/flutter ( 3826): SR pos 41.11091,70.49840 v=0 h=null acc=3 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:04.053 I/flutter ( 3826): SR pos 41.11078,70.49848 v=19 h=null acc=3 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:07.060 I/flutter ( 3826): SR pos 41.11073,70.49851 v=7 h=null acc=3 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:10.071 I/flutter ( 3826): SR pos 41.11072,70.49852 v=7 h=null acc=3 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:13.160 I/flutter ( 3826): SR pos 41.11071,70.49852 v=0 h=null acc=3 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:16.054 I/flutter ( 3826): SR pos 41.11071,70.49852 v=0 h=null acc=3 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:19.063 I/flutter ( 3826): SR pos 41.11071,70.49852 v=0 h=null acc=3 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:22.058 I/flutter ( 3826): SR pos 41.11071,70.49852 v=0 h=null acc=3 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:25.064 I/flutter ( 3826): SR pos 41.11071,70.49852 v=0 h=null acc=3 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:28.058 I/flutter ( 3826): SR pos 41.11071,70.49853 v=0 h=null acc=3 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:28.897 D/AndroidRuntime( 5870): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-12 14:01:28.936 I/AndroidRuntime( 5870): Using default boot image
+12-12 14:01:28.936 I/AndroidRuntime( 5870): Leaving lock profiling enabled
+12-12 14:01:29.557 D/AndroidRuntime( 5870): Calling main entry com.android.commands.uiautomator.Launcher
+12-12 14:01:30.863 D/AndroidRuntime( 5870): Shutting down VM
+12-12 14:01:31.074 I/flutter ( 3826): SR pos 41.11071,70.49853 v=0 h=null acc=3 road=loading/0 match=- d=- curves=0 next=-
+12-12 14:01:32.007 D/AndroidRuntime( 5919): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-12 14:01:32.106 I/AndroidRuntime( 5919): Using default boot image
+12-12 14:01:32.107 I/AndroidRuntime( 5919): Leaving lock profiling enabled
+12-12 14:01:32.580 D/AndroidRuntime( 5919): Calling main entry com.android.commands.input.Input
+12-12 14:01:32.654 D/AndroidRuntime( 5919): Shutting down VM
+12-12 14:01:32.831 E/FlutterGeolocator( 3826): Geolocator position updates stopped
+12-12 14:01:32.831 E/FlutterGeolocator( 3826): There is still another flutter engine connected, not stopping location service
+12-12 14:01:32.833 E/FlutterGeolocator( 3826): Geolocator position updates started using Android foreground service
+12-12 14:01:32.834 D/FlutterGeolocator( 3826): Start service in foreground mode.
+12-12 14:01:34.860 I/flutter ( 3826): SR road source https://overpass-api.de/api/interpreter
+12-12 14:01:34.860 I/flutter ( 3826): SR road fetched 64 ways (total 64) at 41.1109,70.4984
+12-12 14:01:37.056 I/flutter ( 3826): SR pos 41.11076,70.49849 v=0 h=null acc=3 road=ready/64 match=493168407 d=0 curves=5 next=Chapga burilish s=285 R=110 233° adv=60
+12-12 14:01:38.059 I/flutter ( 3826): SR pos 41.11079,70.49847 v=0 h=null acc=3 road=ready/64 match=493168407 d=0 curves=4 next=Chapga burilish s=290 R=110 233° adv=60
+12-12 14:01:40.057 I/flutter ( 3826): SR pos 41.11067,70.49854 v=13 h=157 acc=3 road=ready/64 match=493168407 d=0 curves=4 next=Chapga burilish s=275 R=110 233° adv=60
+12-12 14:01:41.059 I/flutter ( 3826): SR pos 41.11056,70.49859 v=44 h=161 acc=3 road=ready/64 match=493168407 d=1 curves=4 next=Chapga burilish s=260 R=111 233° adv=60
+12-12 14:01:43.057 I/flutter ( 3826): SR say d200+turn_l1 «Ikki yuz metrdan keyin chapga burilish.»
+12-12 14:01:43.057 I/flutter ( 3826): SR pos 41.11035,70.49866 v=47 h=167 acc=3 road=ready/64 match=493168407 d=1 curves=4 next=Chapga burilish s=235 R=110 233° adv=60
+12-12 14:01:44.059 I/flutter ( 3826): SR pos 41.11023,70.49868 v=50 h=171 acc=3 road=ready/64 match=493168407 d=1 curves=4 next=O'ngga burilish s=10 R=141 30° adv=70
+12-12 14:01:46.057 I/flutter ( 3826): SR pos 41.10999,70.49870 v=45 h=178 acc=3 road=ready/64 match=493168407 d=1 curves=4 next=Chapga burilish s=195 R=111 233° adv=60
+12-12 14:01:47.057 I/flutter ( 3826): SR pos 41.10987,70.49869 v=49 h=183 acc=3 road=ready/64 match=493168407 d=1 curves=4 next=Chapga burilish s=180 R=110 233° adv=60
+12-12 14:01:49.060 I/flutter ( 3826): SR pos 41.10961,70.49864 v=53 h=191 acc=3 road=ready/64 match=493168407 d=1 curves=3 next=Chapga burilish s=155 R=110 233° adv=60
+12-12 14:01:51.064 I/flutter ( 3826): SR pos 41.10938,70.49854 v=45 h=199 acc=3 road=ready/64 match=493168407 d=1 curves=3 next=Chapga burilish s=125 R=111 233° adv=60
+12-12 14:01:52.587 I/flutter ( 3826): SR pos 41.10919,70.49844 v=57 h=202 acc=3 road=ready/64 match=493168398 d=1 curves=4 next=Chapga burilish s=105 R=110 233° adv=60
+12-12 14:01:53.590 I/flutter ( 3826): SR pos 41.10907,70.49837 v=52 h=203 acc=3 road=ready/64 match=493168398 d=0 curves=4 next=Chapga burilish s=90 R=111 233° adv=60
+12-12 14:01:54.598 I/flutter ( 3826): SR pos 41.10896,70.49831 v=48 h=204 acc=3 road=ready/64 match=493168398 d=0 curves=3 next=Chapga burilish s=75 R=111 233° adv=60
+12-12 14:01:55.607 I/flutter ( 3826): SR pos 41.10885,70.49824 v=47 h=204 acc=3 road=ready/64 match=493168398 d=0 curves=3 next=Chapga burilish s=65 R=110 233° adv=60
+12-12 14:01:56.614 I/flutter ( 3826): SR pos 41.10874,70.49818 v=50 h=204 acc=3 road=ready/64 match=493168398 d=0 curves=4 next=Chapga burilish s=50 R=110 233° adv=60
+12-12 14:01:57.618 I/flutter ( 3826): SR pos 41.10862,70.49811 v=52 h=203 acc=3 road=ready/64 match=493168398 d=0 curves=4 next=Chapga burilish s=35 R=111 233° adv=60
+12-12 14:01:58.627 I/flutter ( 3826): SR pos 41.10850,70.49804 v=53 h=202 acc=3 road=ready/64 match=493168398 d=0 curves=4 next=O'ngga juda keskin burilish s=1090 R=43 202° adv=35
+12-12 14:01:59.634 I/flutter ( 3826): SR pos 41.10838,70.49799 v=48 h=200 acc=3 road=ready/64 match=493168398 d=0 curves=3 next=O'ngga juda keskin burilish s=1075 R=44 202° adv=40
+12-12 14:02:00.643 I/flutter ( 3826): SR pos 41.10827,70.49794 v=47 h=198 acc=3 road=ready/64 match=493168398 d=1 curves=3 next=O'ngga juda keskin burilish s=1065 R=43 202° adv=35
+12-12 14:02:01.652 I/flutter ( 3826): SR pos 41.10815,70.49790 v=50 h=194 acc=3 road=ready/64 match=493168398 d=1 curves=4 next=O'ngga juda keskin burilish s=1050 R=43 202° adv=35
+12-12 14:02:02.657 I/flutter ( 3826): SR pos 41.10802,70.49787 v=52 h=188 acc=3 road=ready/64 match=493168398 d=2 curves=4 next=O'ngga juda keskin burilish s=1035 R=43 202° adv=35
+12-12 14:02:03.664 I/flutter ( 3826): SR pos 41.10790,70.49786 v=47 h=184 acc=3 road=ready/64 match=493168398 d=1 curves=3 next=O'ngga juda keskin burilish s=1020 R=44 202° adv=40
+12-12 14:02:04.693 I/flutter ( 3826): SR pos 41.10778,70.49786 v=47 h=180 acc=3 road=ready/64 match=493168398 d=1 curves=3 next=O'ngga juda keskin burilish s=1010 R=43 202° adv=35
+12-12 14:02:05.724 I/flutter ( 3826): SR pos 41.10765,70.49788 v=50 h=175 acc=3 road=ready/64 match=493168398 d=1 curves=4 next=O'ngga juda keskin burilish s=995 R=43 202° adv=35
+12-12 14:02:07.719 I/flutter ( 3826): SR pos 41.10740,70.49796 v=52 h=164 acc=3 road=ready/64 match=493168398 d=2 curves=3 next=O'ngga juda keskin burilish s=965 R=44 202° adv=40
+12-12 14:02:08.738 I/flutter ( 3826): SR pos 41.10729,70.49801 v=48 h=160 acc=3 road=ready/64 match=493168398 d=1 curves=3 next=Chapga burilish s=15 R=106 188° adv=60
+12-12 14:02:10.741 I/flutter ( 3826): SR pos 41.10706,70.49815 v=50 h=153 acc=3 road=ready/64 match=493168398 d=1 curves=4 next=O'ngga juda keskin burilish s=925 R=43 202° adv=35
+12-12 14:02:11.749 I/flutter ( 3826): SR pos 41.10695,70.49824 v=52 h=149 acc=3 road=ready/64 match=493168398 d=1 curves=4 next=O'ngga juda keskin burilish s=910 R=43 202° adv=35
+12-12 14:02:12.755 I/flutter ( 3826): SR pos 41.10685,70.49833 v=47 h=146 acc=3 road=ready/64 match=493168398 d=1 curves=3 next=O'ngga juda keskin burilish s=895 R=44 202° adv=40
+12-12 14:02:13.764 I/flutter ( 3826): SR pos 41.10676,70.49842 v=47 h=142 acc=3 road=ready/64 match=493168398 d=1 curves=3 next=O'ngga juda keskin burilish s=885 R=43 202° adv=35
+12-12 14:02:14.658 I/flutter ( 3826): SR elevation error: TimeoutException after 0:00:12.000000: Future not completed
+12-12 14:02:14.770 I/flutter ( 3826): SR pos 41.10667,70.49854 v=50 h=137 acc=3 road=ready/64 match=493168398 d=2 curves=3 next=O'ngga juda keskin burilish s=870 R=43 202° adv=35
+12-12 14:02:15.777 I/flutter ( 3826): SR pos 41.10658,70.49867 v=51 h=132 acc=3 road=ready/64 match=493168398 d=1 curves=4 next=O'ngga juda keskin burilish s=855 R=43 202° adv=35
+12-12 14:02:16.783 I/flutter ( 3826): SR pos 41.10650,70.49880 v=52 h=128 acc=3 road=ready/64 match=493168398 d=1 curves=4 next=O'ngga juda keskin burilish s=840 R=43 202° adv=35
+12-12 14:02:17.878 I/flutter ( 3826): SR pos 41.10644,70.49894 v=44 h=124 acc=3 road=ready/64 match=493168398 d=1 curves=3 next=O'ngga juda keskin burilish s=825 R=44 202° adv=40
+12-12 14:02:18.892 I/flutter ( 3826): SR pos 41.10637,70.49907 v=47 h=121 acc=3 road=ready/64 match=493168398 d=1 curves=4 next=O'ngga juda keskin burilish s=815 R=43 202° adv=35
+12-12 14:02:20.898 I/flutter ( 3826): SR pos 41.10626,70.49937 v=51 h=113 acc=3 road=ready/64 match=493168398 d=1 curves=4 next=O'ngga juda keskin burilish s=785 R=43 202° adv=35
+12-12 14:02:21.914 I/flutter ( 3826): SR pos 41.10623,70.49952 v=47 h=108 acc=3 road=ready/64 match=493168398 d=2 curves=3 next=O'ngga juda keskin burilish s=775 R=43 202° adv=35
+12-12 14:02:22.921 I/flutter ( 3826): SR pos 41.10620,70.49968 v=46 h=102 acc=3 road=ready/64 match=493168398 d=2 curves=3 next=O'ngga juda keskin burilish s=760 R=43 202° adv=35
+12-12 14:02:23.924 I/flutter ( 3826): SR pos 41.10619,70.49984 v=49 h=96 acc=3 road=ready/64 match=493168398 d=2 curves=4 next=O'ngga juda keskin burilish s=745 R=43 202° adv=35
+12-12 14:02:24.932 I/flutter ( 3826): SR pos 41.10619,70.50001 v=51 h=91 acc=3 road=ready/64 match=493168398 d=2 curves=4 next=O'ngga juda keskin burilish s=730 R=43 202° adv=35
+12-12 14:02:25.934 I/flutter ( 3826): SR pos 41.10620,70.50018 v=52 h=85 acc=3 road=ready/64 match=493168398 d=2 curves=3 next=O'ngga juda keskin burilish s=715 R=43 202° adv=35
+12-12 14:02:26.941 I/flutter ( 3826): SR pos 41.10622,70.50034 v=47 h=80 acc=3 road=ready/64 match=493168398 d=2 curves=4 next=O'ngga juda keskin burilish s=700 R=44 202° adv=40
+12-12 14:02:27.947 I/flutter ( 3826): SR pos 41.10626,70.50048 v=46 h=72 acc=3 road=ready/64 match=493168398 d=2 curves=4 next=O'ngga juda keskin burilish s=690 R=43 202° adv=35
+12-12 14:02:28.955 I/flutter ( 3826): SR pos 41.10631,70.50063 v=49 h=64 acc=3 road=ready/64 match=493168398 d=2 curves=5 next=O'ngga juda keskin burilish s=675 R=43 202° adv=35
+12-12 14:02:29.963 I/flutter ( 3826): SR pos 41.10638,70.50077 v=51 h=56 acc=3 road=ready/64 match=493168398 d=2 curves=5 next=O'ngga juda keskin burilish s=660 R=43 202° adv=35
+12-12 14:02:30.968 I/flutter ( 3826): SR pos 41.10646,70.50089 v=47 h=51 acc=3 road=ready/64 match=493168398 d=2 curves=4 next=O'ngga juda keskin burilish s=645 R=44 202° adv=40
+12-12 14:02:31.978 I/flutter ( 3826): SR pos 41.10654,70.50100 v=46 h=45 acc=3 road=ready/64 match=493168398 d=2 curves=4 next=O'ngga juda keskin burilish s=635 R=43 202° adv=35
+12-12 14:02:32.983 I/flutter ( 3826): SR pos 41.10664,70.50110 v=49 h=38 acc=3 road=ready/64 match=493168398 d=2 curves=5 next=O'ngga juda keskin burilish s=620 R=43 202° adv=35
+12-12 14:02:33.989 I/flutter ( 3826): SR pos 41.10675,70.50119 v=51 h=31 acc=3 road=ready/64 match=493168398 d=4 curves=4 next=O'ngga juda keskin burilish s=605 R=44 202° adv=40
+12-12 14:02:34.996 I/flutter ( 3826): SR pos 41.10687,70.50126 v=52 h=24 acc=3 road=ready/64 match=493168398 d=2 curves=4 next=O'ngga juda keskin burilish s=590 R=43 202° adv=35
+12-12 14:02:36.004 I/flutter ( 3826): SR pos 41.10698,70.50131 v=47 h=18 acc=3 road=ready/64 match=493168398 d=2 curves=4 next=O'ngga juda keskin burilish s=575 R=44 202° adv=40
+12-12 14:02:37.013 I/flutter ( 3826): SR pos 41.10710,70.50134 v=47 h=10 acc=3 road=ready/64 match=493168398 d=3 curves=4 next=O'ngga juda keskin burilish s=565 R=44 202° adv=40
+12-12 14:02:38.016 I/flutter ( 3826): SR pos 41.10722,70.50135 v=50 h=3 acc=3 road=ready/64 match=493168398 d=2 curves=5 next=O'ngga juda keskin burilish s=550 R=43 202° adv=35
+12-12 14:02:39.024 I/flutter ( 3826): SR pos 41.10735,70.50133 v=51 h=356 acc=3 road=ready/64 match=493168398 d=2 curves=5 next=O'ngga juda keskin burilish s=535 R=43 202° adv=35
+12-12 14:02:40.035 I/flutter ( 3826): SR pos 41.10747,70.50131 v=47 h=350 acc=3 road=ready/64 match=244251953 d=2 curves=4 next=O'ngga juda keskin burilish s=520 R=44 202° adv=40
+12-12 14:02:41.038 I/flutter ( 3826): SR pos 41.10758,70.50127 v=46 h=344 acc=3 road=ready/64 match=244251953 d=2 curves=4 next=O'ngga juda keskin burilish s=510 R=43 202° adv=35
+12-12 14:02:42.047 I/flutter ( 3826): SR pos 41.10769,70.50120 v=50 h=338 acc=3 road=ready/64 match=244251953 d=2 curves=4 next=O'ngga juda keskin burilish s=495 R=43 202° adv=35
+12-12 14:02:43.050 I/flutter ( 3826): SR pos 41.10781,70.50113 v=52 h=333 acc=3 road=ready/64 match=244251953 d=2 curves=4 next=O'ngga juda keskin burilish s=480 R=43 202° adv=35
+12-12 14:02:44.061 I/flutter ( 3826): SR pos 41.10793,70.50104 v=53 h=331 acc=3 road=ready/64 match=244251953 d=1 curves=3 next=O'ngga juda keskin burilish s=465 R=43 202° adv=35
+12-12 14:02:45.064 I/flutter ( 3826): SR pos 41.10803,70.50096 v=48 h=330 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=450 R=44 202° adv=40
+12-12 14:02:46.074 I/flutter ( 3826): SR pos 41.10810,70.50090 v=32 h=330 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=445 R=43 202° adv=35
+12-12 14:02:48.069 I/flutter ( 3826): SR pos 41.10829,70.50075 v=48 h=330 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=415 R=44 202° adv=40
+12-12 14:02:49.071 I/flutter ( 3826): SR pos 41.10841,70.50067 v=51 h=331 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=405 R=43 202° adv=35
+12-12 14:02:51.071 I/flutter ( 3826): SR pos 41.10861,70.50052 v=49 h=333 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=375 R=44 202° adv=40
+12-12 14:02:52.072 I/flutter ( 3826): SR pos 41.10873,70.50045 v=51 h=336 acc=3 road=ready/64 match=244251953 d=1 curves=3 next=O'ngga juda keskin burilish s=365 R=43 202° adv=35
+12-12 14:02:54.070 I/flutter ( 3826): SR pos 41.10898,70.50033 v=53 h=340 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=O'ngga juda keskin burilish s=335 R=43 202° adv=35
+12-12 14:02:55.075 I/flutter ( 3826): SR say d300+series+speed+n40 «Uch yuz metrdan keyin ketma-ket burilishlar. Tavsiya etilgan tezlik qirq.»
+12-12 14:02:55.075 I/flutter ( 3826): SR pos 41.10908,70.50028 v=45 h=341 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=320 R=44 202° adv=40
+12-12 14:02:57.066 I/flutter ( 3826): SR elevation error: TimeoutException after 0:00:12.000000: Future not completed
+12-12 14:02:57.070 I/flutter ( 3826): SR pos 41.10933,70.50019 v=52 h=347 acc=3 road=ready/64 match=244251953 d=1 curves=4 next=O'ngga juda keskin burilish s=295 R=43 202° adv=35
+12-12 14:02:58.073 I/flutter ( 3826): SR pos 41.10946,70.50015 v=53 h=348 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=O'ngga juda keskin burilish s=280 R=43 202° adv=35
+12-12 14:03:00.073 I/flutter ( 3826): SR pos 41.10969,70.50010 v=49 h=350 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=255 R=43 202° adv=35
+12-12 14:03:02.073 I/flutter ( 3826): SR pos 41.10995,70.50005 v=53 h=352 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=O'ngga juda keskin burilish s=225 R=43 202° adv=35
+12-12 14:03:04.071 I/flutter ( 3826): SR pos 41.11019,70.50001 v=45 h=354 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=195 R=44 202° adv=40
+12-12 14:03:05.074 I/flutter ( 3826): SR pos 41.11031,70.49999 v=50 h=354 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=185 R=43 202° adv=35
+12-12 14:03:07.071 I/flutter ( 3826): SR pos 41.11058,70.49996 v=53 h=355 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=O'ngga juda keskin burilish s=155 R=43 202° adv=35
+12-12 14:03:08.073 I/flutter ( 3826): SR pos 41.11069,70.49995 v=45 h=355 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=140 R=44 202° adv=40
+12-12 14:03:10.072 I/flutter ( 3826): SR pos 41.11094,70.49992 v=52 h=355 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=115 R=43 202° adv=35
+12-12 14:03:11.072 I/flutter ( 3826): SR pos 41.11107,70.49990 v=53 h=355 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=O'ngga juda keskin burilish s=100 R=43 202° adv=35
+12-12 14:03:13.073 I/flutter ( 3826): SR pos 41.11132,70.49987 v=46 h=355 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=70 R=44 202° adv=40
+12-12 14:03:14.074 I/flutter ( 3826): SR say slowdown «Tezlikni pasaytiring»
+12-12 14:03:14.074 I/flutter ( 3826): SR pos 41.11144,70.49986 v=50 h=355 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=60 R=43 202° adv=35
+12-12 14:03:15.109 I/flutter ( 3826): SR pos 41.11157,70.49984 v=51 h=355 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=45 R=43 202° adv=35
+12-12 14:03:16.632 I/flutter ( 3826): SR voice slowdown ok
+12-12 14:03:17.073 I/flutter ( 3826): SR pos 41.11181,70.49981 v=45 h=355 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=O'ngga juda keskin burilish s=15 R=44 202° adv=40
+12-12 14:03:18.078 I/flutter ( 3826): SR pos 41.11194,70.49980 v=49 h=355 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=Chapga burilish s=255 R=178 37° adv=80
+12-12 14:03:19.075 I/flutter ( 3826): SR say slowdown «Sirpanish xavfi!»
+12-12 14:03:20.084 I/flutter ( 3826): SR pos 41.11220,70.49981 v=52 h=7 acc=3 road=ready/64 match=244251953 d=2 curves=4 next=Chapga burilish s=225 R=177 37° adv=80
+12-12 14:03:21.240 I/flutter ( 3826): SR voice slowdown ok
+12-12 14:03:22.073 I/flutter ( 3826): SR pos 41.11241,70.49994 v=43 h=30 acc=3 road=ready/64 match=244251953 d=4 curves=3 next=Chapga burilish s=200 R=178 37° adv=80
+12-12 14:03:23.074 I/flutter ( 3826): SR pos 41.11249,70.50006 v=45 h=49 acc=3 road=ready/64 match=244251953 d=4 curves=3 next=Chapga burilish s=185 R=179 37° adv=80
+12-12 14:03:25.074 I/flutter ( 3826): SR pos 41.11255,70.50036 v=48 h=83 acc=3 road=ready/64 match=244251953 d=6 curves=3 next=Chapga burilish s=160 R=178 37° adv=80
+12-12 14:03:26.074 I/flutter ( 3826): SR pos 41.11254,70.50049 v=41 h=96 acc=3 road=ready/64 match=244251953 d=4 curves=4 next=Chapga burilish s=145 R=180 37° adv=80
+12-12 14:03:28.073 I/flutter ( 3826): SR pos 41.11241,70.50074 v=47 h=134 acc=3 road=ready/64 match=244251953 d=5 curves=4 next=Chapga burilish s=115 R=179 37° adv=80
+12-12 14:03:29.585 I/flutter ( 3826): SR pos 41.11223,70.50083 v=56 h=153 acc=3 road=ready/64 match=244251953 d=7 curves=5 next=Chapga burilish s=95 R=177 37° adv=80
+12-12 14:03:30.589 I/flutter ( 3826): SR pos 41.11212,70.50084 v=44 h=172 acc=3 road=ready/64 match=244251953 d=5 curves=5 next=Chapga burilish s=80 R=177 37° adv=80
+12-12 14:03:31.596 I/flutter ( 3826): SR pos 41.11201,70.50083 v=45 h=184 acc=3 road=ready/64 match=244251953 d=3 curves=3 next=Chapga burilish s=65 R=179 37° adv=80
+12-12 14:03:32.602 I/flutter ( 3826): SR pos 41.11189,70.50080 v=49 h=190 acc=3 road=ready/64 match=244251953 d=2 curves=4 next=Chapga burilish s=50 R=177 37° adv=80
+12-12 14:03:33.611 I/flutter ( 3826): SR pos 41.11177,70.50077 v=51 h=193 acc=3 road=ready/64 match=244251953 d=1 curves=4 next=Chapga burilish s=35 R=181 37° adv=80
+12-12 14:03:34.615 I/flutter ( 3826): SR pos 41.11165,70.50073 v=47 h=195 acc=3 road=ready/64 match=244251953 d=1 curves=3 next=Chapga burilish s=25 R=180 37° adv=80
+12-12 14:03:35.625 I/flutter ( 3826): SR pos 41.11154,70.50069 v=47 h=194 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=Chapga juda keskin burilish s=1020 R=56 184° adv=45
+12-12 14:03:36.636 I/flutter ( 3826): SR pos 41.11141,70.50065 v=50 h=193 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=1005 R=56 183° adv=45
+12-12 14:03:38.645 I/flutter ( 3826): SR pos 41.11115,70.50059 v=53 h=187 acc=3 road=ready/64 match=244251953 d=1 curves=3 next=Chapga juda keskin burilish s=975 R=57 184° adv=45
+12-12 14:03:39.653 I/flutter ( 3826): SR pos 41.11103,70.50058 v=48 h=185 acc=3 road=ready/64 match=244251953 d=1 curves=3 next=Chapga juda keskin burilish s=960 R=57 184° adv=45
+12-12 14:03:40.656 I/flutter ( 3826): SR pos 41.11091,70.50058 v=47 h=181 acc=3 road=ready/64 match=244251953 d=1 curves=3 next=Chapga juda keskin burilish s=950 R=56 184° adv=45
+12-12 14:03:41.660 I/flutter ( 3826): SR pos 41.11079,70.50059 v=50 h=177 acc=3 road=ready/64 match=244251953 d=1 curves=5 next=Chapga juda keskin burilish s=935 R=56 183° adv=45
+12-12 14:03:42.667 I/flutter ( 3826): SR pos 41.11066,70.50061 v=52 h=173 acc=3 road=ready/64 match=244251953 d=1 curves=3 next=Chapga juda keskin burilish s=920 R=57 184° adv=45
+12-12 14:03:43.676 I/flutter ( 3826): SR pos 41.11054,70.50063 v=48 h=170 acc=3 road=ready/64 match=244251953 d=1 curves=3 next=Chapga juda keskin burilish s=905 R=57 184° adv=45
+12-12 14:03:44.681 I/flutter ( 3826): SR pos 41.11042,70.50067 v=47 h=166 acc=3 road=ready/64 match=244251953 d=1 curves=3 next=Chapga juda keskin burilish s=895 R=56 184° adv=45
+12-12 14:03:45.688 I/flutter ( 3826): SR pos 41.11030,70.50072 v=50 h=163 acc=3 road=ready/64 match=244251953 d=1 curves=4 next=Chapga juda keskin burilish s=880 R=56 183° adv=45
+12-12 14:03:46.693 I/flutter ( 3826): SR pos 41.11018,70.50078 v=52 h=161 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=Chapga juda keskin burilish s=865 R=57 184° adv=45
+12-12 14:03:47.700 I/flutter ( 3826): SR pos 41.11005,70.50083 v=53 h=160 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=Chapga juda keskin burilish s=850 R=57 184° adv=45
+12-12 14:03:48.798 I/flutter ( 3826): SR pos 41.10994,70.50089 v=44 h=160 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=Chapga juda keskin burilish s=840 R=57 184° adv=45
+12-12 14:03:49.806 I/flutter ( 3826): SR pos 41.10983,70.50095 v=47 h=159 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=Chapga juda keskin burilish s=825 R=56 184° adv=45
+12-12 14:03:50.813 I/flutter ( 3826): SR pos 41.10971,70.50101 v=50 h=159 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=810 R=57 184° adv=45
+12-12 14:03:51.818 I/flutter ( 3826): SR pos 41.10959,70.50107 v=52 h=159 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=Chapga juda keskin burilish s=795 R=57 184° adv=45
+12-12 14:03:52.827 I/flutter ( 3826): SR pos 41.10947,70.50113 v=48 h=158 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=Chapga juda keskin burilish s=780 R=57 184° adv=45
+12-12 14:03:53.831 I/flutter ( 3826): SR pos 41.10936,70.50119 v=47 h=157 acc=3 road=ready/64 match=244251953 d=0 curves=3 next=Chapga juda keskin burilish s=770 R=56 184° adv=45
+12-12 14:03:54.841 I/flutter ( 3826): SR pos 41.10925,70.50126 v=50 h=156 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=755 R=56 183° adv=45
+12-12 14:03:55.845 I/flutter ( 3826): SR pos 41.10913,70.50133 v=52 h=154 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=740 R=57 184° adv=45
+12-12 14:03:56.852 I/flutter ( 3826): SR pos 41.10901,70.50142 v=53 h=152 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=725 R=57 184° adv=45
+12-12 14:03:57.861 I/flutter ( 3826): SR pos 41.10891,70.50150 v=48 h=151 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=715 R=57 184° adv=45
+12-12 14:03:58.869 I/flutter ( 3826): SR pos 41.10881,70.50158 v=47 h=149 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=700 R=56 184° adv=45
+12-12 14:03:59.874 I/flutter ( 3826): SR pos 41.10870,70.50167 v=51 h=147 acc=3 road=ready/64 match=244251953 d=1 curves=4 next=Chapga juda keskin burilish s=685 R=57 184° adv=45
+12-12 14:04:00.882 I/flutter ( 3826): SR pos 41.10859,70.50177 v=52 h=145 acc=3 road=ready/64 match=244251953 d=1 curves=4 next=Chapga juda keskin burilish s=670 R=57 184° adv=45
+12-12 14:04:01.893 I/flutter ( 3826): SR pos 41.10850,70.50186 v=48 h=143 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=655 R=57 184° adv=45
+12-12 14:04:02.898 I/flutter ( 3826): SR pos 41.10840,70.50196 v=47 h=142 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=645 R=56 184° adv=45
+12-12 14:04:03.910 I/flutter ( 3826): SR pos 41.10830,70.50206 v=50 h=141 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=630 R=57 184° adv=45
+12-12 14:04:04.923 I/flutter ( 3826): SR pos 41.10820,70.50218 v=52 h=140 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=615 R=57 184° adv=45
+12-12 14:04:05.933 I/flutter ( 3826): SR pos 41.10810,70.50229 v=53 h=139 acc=3 road=ready/64 match=244251953 d=0 curves=4 next=Chapga juda keskin burilish s=600 R=57 184° adv=45
+12-12 14:04:06.940 I/flutter ( 3826): SR pos 41.10801,70.50240 v=48 h=138 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=590 R=57 184° adv=45
+12-12 14:04:07.944 I/flutter ( 3826): SR pos 41.10793,70.50250 v=47 h=138 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=575 R=56 184° adv=45
+12-12 14:04:08.951 I/flutter ( 3826): SR pos 41.10783,70.50262 v=50 h=137 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=560 R=57 184° adv=45
+12-12 14:04:09.958 I/flutter ( 3826): SR pos 41.10774,70.50274 v=52 h=137 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=545 R=57 184° adv=45
+12-12 14:04:10.967 I/flutter ( 3826): SR pos 41.10765,70.50285 v=48 h=136 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=535 R=57 184° adv=45
+12-12 14:04:11.978 I/flutter ( 3826): SR pos 41.10756,70.50296 v=47 h=136 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=520 R=56 184° adv=45
+12-12 14:04:12.982 I/flutter ( 3826): SR pos 41.10747,70.50307 v=50 h=137 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=505 R=57 184° adv=45
+12-12 14:04:13.987 I/flutter ( 3826): SR pos 41.10738,70.50319 v=52 h=136 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=490 R=57 184° adv=45
+12-12 14:04:14.996 I/flutter ( 3826): SR pos 41.10728,70.50331 v=53 h=136 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=475 R=57 184° adv=45
+12-12 14:04:16.001 I/flutter ( 3826): SR pos 41.10719,70.50342 v=48 h=136 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=465 R=57 184° adv=45
+12-12 14:04:17.006 I/flutter ( 3826): SR pos 41.10711,70.50353 v=47 h=136 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=450 R=56 184° adv=45
+12-12 14:04:18.015 I/flutter ( 3826): SR pos 41.10702,70.50365 v=50 h=136 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=435 R=57 184° adv=45
+12-12 14:04:19.081 I/flutter ( 3826): SR pos 41.10695,70.50373 v=35 h=137 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=425 R=56 183° adv=45
+12-12 14:04:21.080 I/flutter ( 3826): SR pos 41.10679,70.50393 v=41 h=137 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=400 R=57 184° adv=45
+12-12 14:04:22.083 I/flutter ( 3826): SR pos 41.10671,70.50404 v=47 h=137 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=390 R=56 184° adv=45
+12-12 14:04:24.080 I/flutter ( 3826): SR pos 41.10651,70.50426 v=52 h=139 acc=3 road=ready/64 match=244251953 d=0 curves=5 next=Chapga juda keskin burilish s=360 R=56 183° adv=45
+12-12 14:04:26.081 I/flutter ( 3826): SR pos 41.10632,70.50447 v=45 h=141 acc=3 road=ready/64 match=244251953 d=0 curves=6 next=Chapga juda keskin burilish s=335 R=57 184° adv=45
+12-12 14:04:27.081 I/flutter ( 3826): SR say d300+turn_l3+speed+n45 «Uch yuz metrdan keyin chapga juda keskin burilish. Tavsiya etilgan tezlik qirq besh.»
+12-12 14:04:27.081 I/flutter ( 3826): SR pos 41.10623,70.50457 v=49 h=142 acc=3 road=ready/64 match=244251953 d=0 curves=6 next=Chapga juda keskin burilish s=320 R=56 184° adv=45
+12-12 14:04:29.080 I/flutter ( 3826): SR pos 41.10602,70.50478 v=53 h=144 acc=3 road=ready/64 match=244251953 d=0 curves=6 next=Chapga juda keskin burilish s=290 R=56 183° adv=45
+12-12 14:04:30.081 I/flutter ( 3826): SR pos 41.10593,70.50486 v=45 h=144 acc=3 road=ready/64 match=244251953 d=0 curves=6 next=Chapga juda keskin burilish s=275 R=57 184° adv=45
+12-12 14:04:31.081 I/flutter ( 3826): SR pos 41.10583,70.50496 v=49 h=144 acc=3 road=ready/64 match=244251953 d=0 curves=6 next=Chapga juda keskin burilish s=265 R=56 184° adv=45
+12-12 14:04:31.084 I/flutter ( 3826): SR elevation error: TimeoutException after 0:00:12.000000: Future not completed
+12-12 14:04:32.082 I/flutter ( 3826): SR pos 41.10572,70.50506 v=52 h=145 acc=3 road=ready/64 match=244251953 d=0 curves=6 next=Chapga juda keskin burilish s=250 R=56 184° adv=45
+12-12 14:04:33.082 I/flutter ( 3826): SR pos 41.10561,70.50516 v=53 h=146 acc=3 road=ready/64 match=244251953 d=0 curves=6 next=Chapga juda keskin burilish s=235 R=56 183° adv=45
+12-12 14:04:34.084 I/flutter ( 3826): SR pos 41.10550,70.50526 v=53 h=146 acc=3 road=ready/64 match=244251953 d=0 curves=6 next=Chapga juda keskin burilish s=220 R=56 183° adv=45
+12-12 14:04:36.081 I/flutter ( 3826): SR pos 41.10530,70.50543 v=49 h=147 acc=3 road=ready/64 match=244251953 d=0 curves=6 next=Chapga juda keskin burilish s=195 R=56 184° adv=45
+12-12 14:04:37.085 I/flutter ( 3826): SR pos 41.10520,70.50552 v=52 h=147 acc=3 road=ready/64 match=244251953 d=0 curves=6 next=Chapga juda keskin burilish s=180 R=56 183° adv=45
+12-12 14:04:39.082 I/flutter ( 3826): SR pos 41.10499,70.50570 v=45 h=147 acc=3 road=ready/64 match=244251953 d=0 curves=6 next=Chapga juda keskin burilish s=155 R=57 184° adv=45
+12-12 14:04:39.287 D/AndroidRuntime( 6442): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-12 14:04:39.289 I/AndroidRuntime( 6442): Using default boot image
+12-12 14:04:39.289 I/AndroidRuntime( 6442): Leaving lock profiling enabled
+12-12 14:04:39.349 D/AndroidRuntime( 6442): Calling main entry com.android.commands.input.Input
+12-12 14:04:39.355 D/AndroidRuntime( 6442): Shutting down VM
+12-12 14:04:40.255 I/flutter ( 3826): SR road source failed: Exception: JSON emas (https://overpass.private.coffee/api/interpreter): <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/T
+12-12 14:04:40.829 I/flutter ( 3826): SR pos 41.10483,70.50584 v=50 h=147 acc=3 road=ready/64 match=244251953 d=0 curves=7 next=Chapga juda keskin burilish s=130 R=57 184° adv=45
+12-12 14:04:41.835 I/flutter ( 3826): SR pos 41.10472,70.50594 v=52 h=147 acc=3 road=ready/64 match=244251953 d=0 curves=7 next=Chapga juda keskin burilish s=115 R=57 184° adv=45
+12-12 14:04:42.846 I/flutter ( 3826): SR pos 41.10460,70.50603 v=53 h=147 acc=3 road=ready/64 match=244251953 d=0 curves=7 next=Chapga juda keskin burilish s=100 R=57 184° adv=45
+12-12 14:04:43.852 I/flutter ( 3826): SR pos 41.10450,70.50612 v=48 h=147 acc=3 road=ready/64 match=244251953 d=0 curves=7 next=Chapga juda keskin burilish s=90 R=57 184° adv=45
+12-12 14:04:44.858 I/flutter ( 3826): SR pos 41.10440,70.50621 v=47 h=147 acc=3 road=ready/64 match=244251953 d=0 curves=7 next=Chapga juda keskin burilish s=75 R=56 183° adv=45
+12-12 14:04:45.863 I/flutter ( 3826): SR say slowdown «Tezlikni pasaytiring»
+12-12 14:04:45.863 I/flutter ( 3826): SR pos 41.10429,70.50630 v=51 h=147 acc=3 road=ready/64 match=244251953 d=0 curves=7 next=Chapga juda keskin burilish s=60 R=57 184° adv=45
+12-12 14:04:46.871 I/flutter ( 3826): SR pos 41.10418,70.50639 v=52 h=147 acc=3 road=ready/64 match=244251953 d=0 curves=7 next=Chapga juda keskin burilish s=45 R=57 184° adv=45
+12-12 14:04:47.767 I/flutter ( 3826): SR road source https://maps.mail.ru/osm/tools/overpass/api/interpreter
+12-12 14:04:47.768 I/flutter ( 3826): SR road fetched 60 ways (total 73) at 41.0981,70.5116
+12-12 14:04:47.879 I/flutter ( 3826): SR pos 41.10408,70.50648 v=48 h=147 acc=3 road=ready/73 match=244251953 d=0 curves=7 next=Chapga juda keskin burilish s=35 R=57 184° adv=45
+12-12 14:04:47.939 I/flutter ( 3826): SR voice slowdown ok
+12-12 14:04:48.884 I/flutter ( 3826): SR pos 41.10398,70.50657 v=47 h=147 acc=3 road=ready/73 match=244251953 d=0 curves=7 next=Chapga juda keskin burilish s=20 R=56 183° adv=45
+12-12 14:04:49.953 D/AndroidRuntime( 6491): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-12 14:04:49.955 I/AndroidRuntime( 6491): Using default boot image
+12-12 14:04:49.955 I/AndroidRuntime( 6491): Leaving lock profiling enabled
+12-12 14:04:50.004 D/AndroidRuntime( 6491): Calling main entry com.android.commands.input.Input
+12-12 14:04:50.010 D/AndroidRuntime( 6491): Shutting down VM
+12-12 14:04:50.082 I/flutter ( 3826): SR pos 41.10391,70.50663 v=30 h=147 acc=3 road=ready/73 match=244251953 d=0 curves=7 next=Chapga juda keskin burilish s=10 R=57 182° adv=45
+12-12 14:04:51.083 I/flutter ( 3826): SR pos 41.10382,70.50671 v=44 h=146 acc=3 road=ready/73 match=244251953 d=0 curves=7 next=O'ngga burilish s=795 R=146 46° adv=70
+12-12 14:04:52.084 I/flutter ( 3826): SR pos 41.10372,70.50682 v=49 h=140 acc=3 road=ready/73 match=244251953 d=1 curves=7 next=O'ngga burilish s=780 R=148 46° adv=70
+12-12 14:04:54.083 I/flutter ( 3826): SR pos 41.10358,70.50706 v=43 h=125 acc=3 road=ready/73 match=244251953 d=2 curves=7 next=O'ngga burilish s=755 R=147 46° adv=70
+12-12 14:04:55.088 I/flutter ( 3826): SR pos 41.10353,70.50720 v=47 h=114 acc=3 road=ready/73 match=244251953 d=2 curves=8 next=O'ngga burilish s=740 R=150 46° adv=70
+12-12 14:04:57.083 I/flutter ( 3826): SR pos 41.10350,70.50753 v=50 h=90 acc=3 road=ready/73 match=244251953 d=3 curves=8 next=O'ngga burilish s=715 R=145 46° adv=70
+12-12 14:04:58.086 I/flutter ( 3826): SR pos 41.10352,70.50767 v=43 h=81 acc=3 road=ready/73 match=244251953 d=5 curves=8 next=O'ngga burilish s=705 R=148 46° adv=70
+12-12 14:04:59.087 I/flutter ( 3826): SR pos 41.10356,70.50781 v=47 h=68 acc=3 road=ready/73 match=244251953 d=3 curves=8 next=O'ngga burilish s=690 R=145 46° adv=70
+12-12 14:05:00.592 I/flutter ( 3826): SR pos 41.10369,70.50801 v=57 h=54 acc=3 road=ready/73 match=244251953 d=4 curves=8 next=O'ngga burilish s=665 R=147 46° adv=70
+12-12 14:05:01.607 I/flutter ( 3826): SR pos 41.10379,70.50810 v=50 h=37 acc=3 road=ready/73 match=244251953 d=4 curves=8 next=O'ngga burilish s=650 R=148 46° adv=70
+12-12 14:05:03.612 I/flutter ( 3826): SR pos 41.10401,70.50820 v=45 h=12 acc=3 road=ready/73 match=244251953 d=3 curves=8 next=O'ngga burilish s=625 R=145 46° adv=70
+12-12 14:05:04.619 I/flutter ( 3826): SR pos 41.10413,70.50819 v=48 h=359 acc=3 road=ready/73 match=244251953 d=4 curves=8 next=O'ngga burilish s=610 R=146 46° adv=70
+12-12 14:05:05.626 I/flutter ( 3826): SR pos 41.10425,70.50816 v=49 h=348 acc=3 road=ready/73 match=244251953 d=4 curves=8 next=O'ngga burilish s=595 R=146 46° adv=70
+12-12 14:05:06.641 I/flutter ( 3826): SR pos 41.10436,70.50810 v=46 h=340 acc=3 road=ready/73 match=244251953 d=3 curves=7 next=O'ngga burilish s=580 R=146 46° adv=70
+12-12 14:05:07.644 I/flutter ( 3826): SR pos 41.10446,70.50803 v=46 h=333 acc=3 road=ready/73 match=244251953 d=2 curves=8 next=O'ngga burilish s=570 R=145 46° adv=70
+12-12 14:05:08.654 I/flutter ( 3826): SR pos 41.10456,70.50795 v=49 h=328 acc=3 road=ready/73 match=244251953 d=1 curves=8 next=O'ngga burilish s=555 R=146 46° adv=70
+12-12 14:05:09.668 I/flutter ( 3826): SR pos 41.10467,70.50785 v=52 h=326 acc=3 road=ready/73 match=244251953 d=1 curves=8 next=O'ngga burilish s=540 R=147 46° adv=70
+12-12 14:05:10.683 I/flutter ( 3826): SR pos 41.10478,70.50775 v=53 h=325 acc=3 road=ready/73 match=244251953 d=1 curves=8 next=O'ngga burilish s=525 R=150 46° adv=70
+12-12 14:05:12.699 I/flutter ( 3826): SR pos 41.10497,70.50756 v=47 h=323 acc=3 road=ready/73 match=244251953 d=0 curves=8 next=O'ngga burilish s=500 R=145 46° adv=70
+12-12 14:05:13.706 I/flutter ( 3826): SR pos 41.10508,70.50746 v=50 h=324 acc=3 road=ready/73 match=244251953 d=0 curves=8 next=O'ngga burilish s=485 R=147 46° adv=70
+12-12 14:05:14.712 I/flutter ( 3826): SR pos 41.10518,70.50736 v=52 h=325 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=470 R=149 46° adv=70
+12-12 14:05:15.184 I/flutter ( 3826): SR road source https://overpass-api.de/api/interpreter
+12-12 14:05:15.718 I/flutter ( 3826): SR pos 41.10528,70.50727 v=48 h=326 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=455 R=146 46° adv=70
+12-12 14:05:16.726 I/flutter ( 3826): SR pos 41.10538,70.50719 v=47 h=326 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=445 R=146 46° adv=70
+12-12 14:05:17.731 I/flutter ( 3826): SR pos 41.10549,70.50709 v=50 h=326 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=430 R=147 46° adv=70
+12-12 14:05:17.856 I/flutter ( 3826): SR road source failed: Exception: HTTP 502 (https://overpass-api.de/api/interpreter)
+12-12 14:05:18.130 I/flutter ( 3826): SR road source failed: Exception: JSON emas (https://overpass.private.coffee/api/interpreter): <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/T
+12-12 14:05:18.734 I/flutter ( 3826): SR pos 41.10560,70.50700 v=52 h=327 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=415 R=150 46° adv=70
+12-12 14:05:19.741 I/flutter ( 3826): SR pos 41.10571,70.50690 v=53 h=327 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=400 R=152 46° adv=70
+12-12 14:05:20.748 I/flutter ( 3826): SR pos 41.10581,70.50681 v=48 h=327 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=385 R=148 46° adv=70
+12-12 14:05:21.758 I/flutter ( 3826): SR pos 41.10591,70.50673 v=47 h=328 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=375 R=146 46° adv=70
+12-12 14:05:22.765 I/flutter ( 3826): SR pos 41.10602,70.50664 v=51 h=328 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=360 R=147 46° adv=70
+12-12 14:05:23.772 I/flutter ( 3826): SR pos 41.10613,70.50655 v=52 h=328 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=345 R=150 46° adv=70
+12-12 14:05:24.778 I/flutter ( 3826): SR pos 41.10623,70.50646 v=48 h=328 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=330 R=147 46° adv=70
+12-12 14:05:25.810 D/AndroidRuntime( 6729): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-12 14:05:25.812 I/AndroidRuntime( 6729): Using default boot image
+12-12 14:05:25.812 I/AndroidRuntime( 6729): Leaving lock profiling enabled
+12-12 14:05:25.858 D/AndroidRuntime( 6729): Calling main entry com.android.commands.input.Input
+12-12 14:05:25.874 D/AndroidRuntime( 6729): Shutting down VM
+12-12 14:05:26.089 I/flutter ( 3826): SR pos 41.10630,70.50640 v=25 h=328 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga burilish s=325 R=146 46° adv=70
+12-12 14:05:28.090 I/flutter ( 3826): SR say d300+turn_r1 «Uch yuz metrdan keyin o'ngga burilish.»
+12-12 14:05:28.091 I/flutter ( 3826): SR pos 41.10649,70.50624 v=48 h=328 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga burilish s=295 R=148 46° adv=70
+12-12 14:05:30.089 I/flutter ( 3826): SR pos 41.10671,70.50606 v=53 h=328 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga burilish s=270 R=146 46° adv=70
+12-12 14:05:31.090 I/flutter ( 3826): SR pos 41.10680,70.50598 v=45 h=327 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga burilish s=255 R=145 46° adv=70
+12-12 14:05:32.092 I/flutter ( 3826): SR pos 41.10691,70.50589 v=49 h=328 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga burilish s=245 R=145 46° adv=70
+12-12 14:05:34.089 I/flutter ( 3826): SR pos 41.10713,70.50571 v=53 h=327 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga burilish s=215 R=146 46° adv=70
+12-12 14:05:36.090 I/flutter ( 3826): SR pos 41.10733,70.50554 v=49 h=327 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga burilish s=190 R=145 46° adv=70
+12-12 14:05:36.779 I/flutter ( 3826): SR elevation error: TimeoutException after 0:00:12.000000: Future not completed
+12-12 14:05:37.092 I/flutter ( 3826): SR pos 41.10743,70.50544 v=52 h=327 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga burilish s=175 R=146 46° adv=70
+12-12 14:05:39.094 I/flutter ( 3826): SR pos 41.10766,70.50525 v=54 h=327 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga burilish s=145 R=146 46° adv=70
+12-12 14:05:41.090 I/flutter ( 3826): SR pos 41.10785,70.50508 v=49 h=326 acc=3 road=ready/73 match=244251953 d=0 curves=11 next=O'ngga burilish s=120 R=145 46° adv=70
+12-12 14:05:41.289 I/flutter ( 3826): SR road source failed: Exception: HTTP 504 (https://maps.mail.ru/osm/tools/overpass/api/interpreter)
+12-12 14:05:41.289 I/flutter ( 3826): SR road race failed: Exception: HTTP 504 (https://maps.mail.ru/osm/tools/overpass/api/interpreter)
+12-12 14:05:42.092 I/flutter ( 3826): SR pos 41.10796,70.50498 v=52 h=324 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga burilish s=105 R=146 46° adv=70
+12-12 14:05:43.080 I/flutter ( 3826): SR road source failed: Exception: JSON emas (https://overpass.kumi.systems/api/interpreter): <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/T
+12-12 14:05:43.080 I/flutter ( 3826): SR road fetch error: Exception: JSON emas (https://overpass.kumi.systems/api/interpreter): <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/T
+12-12 14:05:43.092 I/flutter ( 3826): SR say d300+turn_r1 «Uch yuz metrdan keyin o'ngga burilish.»
+12-12 14:05:44.090 I/flutter ( 3826): SR pos 41.10815,70.50478 v=45 h=321 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga burilish s=75 R=146 46° adv=70
+12-12 14:05:45.092 I/flutter ( 3826): SR pos 41.10824,70.50467 v=49 h=319 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga burilish s=65 R=145 46° adv=70
+12-12 14:05:47.090 I/flutter ( 3826): SR pos 41.10843,70.50443 v=53 h=316 acc=3 road=ready/73 match=244251953 d=0 curves=11 next=O'ngga burilish s=35 R=146 46° adv=70
+12-12 14:05:48.607 I/flutter ( 3826): SR pos 41.10857,70.50425 v=48 h=316 acc=3 road=ready/73 match=244251953 d=0 curves=11 next=O'ngga burilish s=230 R=174 35° adv=75
+12-12 14:05:49.611 I/flutter ( 3826): SR pos 41.10866,70.50414 v=47 h=317 acc=3 road=ready/73 match=244251953 d=0 curves=11 next=O'ngga burilish s=220 R=171 35° adv=75
+12-12 14:05:50.620 I/flutter ( 3826): SR pos 41.10876,70.50403 v=50 h=319 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga burilish s=205 R=181 35° adv=80
+12-12 14:05:51.626 I/flutter ( 3826): SR pos 41.10886,70.50393 v=52 h=322 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga burilish s=190 R=178 35° adv=80
+12-12 14:05:52.633 I/flutter ( 3826): SR pos 41.10896,70.50383 v=48 h=325 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga burilish s=175 R=175 35° adv=80
+12-12 14:05:53.640 I/flutter ( 3826): SR pos 41.10906,70.50375 v=47 h=328 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga burilish s=165 R=170 35° adv=75
+12-12 14:05:54.651 I/flutter ( 3826): SR pos 41.10917,70.50367 v=50 h=332 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga burilish s=150 R=181 35° adv=80
+12-12 14:05:55.656 I/flutter ( 3826): SR pos 41.10929,70.50361 v=52 h=337 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga burilish s=135 R=178 35° adv=80
+12-12 14:05:56.665 I/flutter ( 3826): SR say d300+series+speed+n30 «Uch yuz metrdan keyin ketma-ket burilishlar. Tavsiya etilgan tezlik o'ttiz.»
+12-12 14:05:56.665 I/flutter ( 3826): SR pos 41.10942,70.50355 v=53 h=342 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga burilish s=120 R=177 35° adv=80
+12-12 14:05:57.673 I/flutter ( 3826): SR pos 41.10953,70.50351 v=48 h=346 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga burilish s=105 R=174 35° adv=75
+12-12 14:05:58.677 I/flutter ( 3826): SR pos 41.10965,70.50349 v=47 h=351 acc=3 road=ready/73 match=244251953 d=1 curves=10 next=O'ngga burilish s=95 R=171 35° adv=75
+12-12 14:05:59.687 I/flutter ( 3826): SR pos 41.10978,70.50347 v=50 h=355 acc=3 road=ready/73 match=244251953 d=1 curves=10 next=O'ngga burilish s=80 R=181 35° adv=80
+12-12 14:06:00.692 I/flutter ( 3826): SR pos 41.10991,70.50347 v=52 h=358 acc=3 road=ready/73 match=244251953 d=1 curves=10 next=O'ngga burilish s=65 R=178 35° adv=80
+12-12 14:06:01.700 I/flutter ( 3826): SR pos 41.11003,70.50346 v=48 h=359 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga burilish s=50 R=175 35° adv=75
+12-12 14:06:02.707 I/flutter ( 3826): SR pos 41.11014,70.50346 v=47 h=360 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga burilish s=40 R=172 35° adv=75
+12-12 14:06:03.716 I/flutter ( 3826): SR pos 41.11027,70.50346 v=50 h=0 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga burilish s=25 R=181 35° adv=80
+12-12 14:06:04.721 I/flutter ( 3826): SR pos 41.11040,70.50347 v=52 h=1 acc=3 road=ready/73 match=244251953 d=0 curves=11 next=Chapga keskin burilish s=210 R=87 69° adv=55
+12-12 14:06:05.729 I/flutter ( 3826): SR pos 41.11053,70.50348 v=53 h=3 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=Chapga keskin burilish s=195 R=87 69° adv=55
+12-12 14:06:06.738 I/flutter ( 3826): SR pos 41.11066,70.50349 v=48 h=5 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=Chapga keskin burilish s=180 R=87 69° adv=55
+12-12 14:06:07.743 I/flutter ( 3826): SR pos 41.11077,70.50352 v=47 h=9 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=Chapga keskin burilish s=170 R=87 69° adv=55
+12-12 14:06:08.752 I/flutter ( 3826): SR pos 41.11090,70.50355 v=50 h=13 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=Chapga keskin burilish s=155 R=87 69° adv=55
+12-12 14:06:09.757 I/flutter ( 3826): SR pos 41.11102,70.50360 v=52 h=17 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=Chapga keskin burilish s=140 R=87 69° adv=55
+12-12 14:06:10.767 I/flutter ( 3826): SR pos 41.11113,70.50366 v=48 h=20 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=Chapga keskin burilish s=125 R=87 69° adv=55
+12-12 14:06:11.772 I/flutter ( 3826): SR pos 41.11124,70.50372 v=47 h=23 acc=3 road=ready/73 match=244251953 d=1 curves=10 next=Chapga keskin burilish s=115 R=87 69° adv=55
+12-12 14:06:12.779 I/flutter ( 3826): SR pos 41.11136,70.50379 v=50 h=26 acc=3 road=ready/73 match=244251953 d=1 curves=10 next=Chapga keskin burilish s=100 R=87 69° adv=55
+12-12 14:06:13.785 I/flutter ( 3826): SR pos 41.11147,70.50388 v=52 h=29 acc=3 road=ready/73 match=244251953 d=1 curves=10 next=Chapga keskin burilish s=85 R=87 69° adv=55
+12-12 14:06:14.793 I/flutter ( 3826): SR pos 41.11158,70.50397 v=53 h=32 acc=3 road=ready/73 match=244251953 d=1 curves=10 next=Chapga keskin burilish s=70 R=87 69° adv=55
+12-12 14:06:15.801 I/flutter ( 3826): SR pos 41.11168,70.50406 v=48 h=33 acc=3 road=ready/73 match=244251953 d=1 curves=10 next=Chapga keskin burilish s=55 R=87 69° adv=55
+12-12 14:06:16.810 I/flutter ( 3826): SR pos 41.11178,70.50415 v=47 h=34 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=Chapga keskin burilish s=45 R=87 69° adv=55
+12-12 14:06:17.814 I/flutter ( 3826): SR pos 41.11189,70.50424 v=50 h=35 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=Chapga keskin burilish s=30 R=87 69° adv=55
+12-12 14:06:18.820 I/flutter ( 3826): SR pos 41.11199,70.50434 v=52 h=35 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga juda keskin burilish s=185 R=33 181° adv=30
+12-12 14:06:19.830 I/flutter ( 3826): SR pos 41.11209,70.50443 v=48 h=34 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga juda keskin burilish s=175 R=33 181° adv=30
+12-12 14:06:20.837 I/flutter ( 3826): SR pos 41.11220,70.50451 v=47 h=31 acc=3 road=ready/73 match=244251953 d=1 curves=10 next=O'ngga juda keskin burilish s=160 R=33 181° adv=30
+12-12 14:06:21.987 I/flutter ( 3826): SR pos 41.11231,70.50459 v=44 h=26 acc=3 road=ready/73 match=244251953 d=1 curves=11 next=O'ngga juda keskin burilish s=145 R=33 181° adv=30
+12-12 14:06:22.990 I/flutter ( 3826): SR pos 41.11243,70.50465 v=51 h=21 acc=3 road=ready/73 match=244251953 d=2 curves=11 next=O'ngga juda keskin burilish s=135 R=33 181° adv=30
+12-12 14:06:23.997 I/flutter ( 3826): SR pos 41.11256,70.50468 v=52 h=12 acc=3 road=ready/73 match=244251953 d=2 curves=11 next=O'ngga juda keskin burilish s=120 R=32 181° adv=30
+12-12 14:06:25.004 I/flutter ( 3826): SR pos 41.11268,70.50470 v=47 h=5 acc=3 road=ready/73 match=244251953 d=3 curves=11 next=O'ngga juda keskin burilish s=105 R=33 181° adv=30
+12-12 14:06:26.013 I/flutter ( 3826): SR pos 41.11279,70.50469 v=46 h=357 acc=3 road=ready/73 match=244251953 d=4 curves=11 next=O'ngga juda keskin burilish s=95 R=32 181° adv=30
+12-12 14:06:27.019 I/flutter ( 3826): SR say d300+series+speed+n50 «Uch yuz metrdan keyin ketma-ket burilishlar. Tavsiya etilgan tezlik ellik.»
+12-12 14:06:27.019 I/flutter ( 3826): SR pos 41.11291,70.50466 v=49 h=349 acc=3 road=ready/73 match=244251953 d=3 curves=11 next=O'ngga juda keskin burilish s=75 R=33 181° adv=30
+12-12 14:06:28.027 I/flutter ( 3826): SR say slowdown «Tezlikni pasaytiring»
+12-12 14:06:28.027 I/flutter ( 3826): SR pos 41.11304,70.50461 v=51 h=342 acc=3 road=ready/73 match=244251953 d=2 curves=10 next=O'ngga juda keskin burilish s=60 R=33 181° adv=30
+12-12 14:06:29.279 I/flutter ( 3826): SR pos 41.11314,70.50454 v=46 h=336 acc=3 road=ready/73 match=244251953 d=3 curves=10 next=O'ngga juda keskin burilish s=50 R=33 181° adv=30
+12-12 14:06:30.372 I/flutter ( 3826): SR voice slowdown ok
+12-12 14:06:31.057 I/flutter ( 3826): SR pos 41.11336,70.50438 v=50 h=329 acc=3 road=ready/73 match=244251953 d=1 curves=10 next=O'ngga juda keskin burilish s=20 R=33 181° adv=30
+12-12 14:06:32.067 I/flutter ( 3826): SR say slowdown «Sirpanish xavfi!»
+12-12 14:06:32.067 I/flutter ( 3826): SR pos 41.11347,70.50429 v=52 h=328 acc=3 road=ready/73 match=244251953 d=0 curves=10 next=O'ngga keskin burilish s=250 R=73 77° adv=50
+12-12 14:06:33.083 I/flutter ( 3826): SR pos 41.11358,70.50421 v=52 h=332 acc=3 road=ready/73 match=244251953 d=1 curves=10 next=O'ngga keskin burilish s=235 R=73 77° adv=50
+12-12 14:06:34.089 I/flutter ( 3826): SR pos 41.11369,70.50415 v=47 h=339 acc=3 road=ready/73 match=244251953 d=3 curves=10 next=O'ngga keskin burilish s=220 R=73 77° adv=50
+12-12 14:06:34.330 I/flutter ( 3826): SR voice slowdown ok
+12-12 14:06:35.096 I/flutter ( 3826): SR pos 41.11381,70.50413 v=45 h=353 acc=3 road=ready/73 match=244251953 d=4 curves=10 next=O'ngga keskin burilish s=205 R=75 77° adv=50
+12-12 14:06:36.105 I/flutter ( 3826): SR pos 41.11389,70.50414 v=34 h=353 acc=3 road=ready/73 match=244251953 d=4 curves=10 next=O'ngga keskin burilish s=195 R=75 77° adv=50
+12-12 14:06:38.101 I/flutter ( 3826): SR pos 41.11405,70.50431 v=43 h=50 acc=3 road=ready/73 match=244251953 d=6 curves=10 next=O'ngga keskin burilish s=175 R=73 77° adv=50
+12-12 14:06:40.102 I/flutter ( 3826): SR pos 41.11407,70.50456 v=42 h=94 acc=3 road=ready/73 match=244251953 d=6 curves=10 next=O'ngga keskin burilish s=150 R=73 77° adv=50
+12-12 14:06:42.100 I/flutter ( 3826): SR pos 41.11395,70.50481 v=47 h=132 acc=3 road=ready/73 match=244251953 d=5 curves=9 next=O'ngga keskin burilish s=115 R=75 77° adv=50
+12-12 14:06:43.100 I/flutter ( 3826): SR pos 41.11385,70.50491 v=50 h=140 acc=3 road=ready/73 match=244251953 d=2 curves=9 next=O'ngga keskin burilish s=100 R=73 77° adv=50
+12-12 14:06:44.103 I/flutter ( 3826): SR pos 41.11377,70.50500 v=43 h=143 acc=3 road=ready/73 match=244251953 d=1 curves=9 next=O'ngga keskin burilish s=90 R=73 77° adv=50
+12-12 14:06:46.102 I/flutter ( 3826): SR pos 41.11356,70.50518 v=51 h=146 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga keskin burilish s=60 R=75 77° adv=50
+12-12 14:06:48.102 I/flutter ( 3826): SR pos 41.11335,70.50536 v=45 h=148 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=O'ngga keskin burilish s=35 R=73 77° adv=50
+12-12 14:06:50.101 I/flutter ( 3826): SR pos 41.11314,70.50554 v=52 h=148 acc=3 road=ready/73 match=244251953 d=0 curves=9 next=Chapga burilish s=185 R=124 66° adv=65
+12-12 14:06:51.102 I/flutter ( 3826): SR pos 41.11303,70.50562 v=52 h=151 acc=3 road=ready/73 match=244251953 d=1 curves=9 next=Chapga burilish s=170 R=124 66° adv=65
+12-12 14:06:52.102 I/flutter ( 3826): SR pos 41.11290,70.50569 v=53 h=157 acc=3 road=ready/73 match=244251953 d=2 curves=9 next=Chapga burilish s=155 R=124 66° adv=65
+12-12 14:06:54.105 I/flutter ( 3826): SR pos 41.11268,70.50577 v=49 h=170 acc=3 road=ready/73 match=244251953 d=2 curves=9 next=Chapga burilish s=130 R=124 66° adv=65
+12-12 14:06:56.102 I/flutter ( 3826): SR pos 41.11243,70.50573 v=51 h=192 acc=3 road=ready/73 match=244251953 d=3 curves=9 next=Chapga burilish s=100 R=124 66° adv=65
+12-12 14:06:57.107 I/flutter ( 3826): SR pos 41.11232,70.50568 v=44 h=198 acc=3 road=ready/73 match=244251953 d=2 curves=9 next=Chapga burilish s=90 R=121 66° adv=65
+12-12 14:06:59.103 I/flutter ( 3826): SR pos 41.11219,70.50558 v=48 h=209 acc=3 road=ready/73 match=244251953 d=2 curves=8 next=Chapga burilish s=70 R=124 66° adv=65
+12-12 14:07:01.103 I/flutter ( 3826): SR pos 41.11215,70.50555 v=13 h=209 acc=3 road=ready/73 match=244251953 d=1 curves=8 next=Chapga burilish s=65 R=124 66° adv=65

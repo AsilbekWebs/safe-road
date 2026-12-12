@@ -1,0 +1,37 @@
+OSRM: 3042 nuqta
+Marshrut 127.4 km, burilishlar: 130, keskin (s>=2): 20
+Tanlangan oyna: 45500 m dan, keskin burilishlar: 5
+Overpass xato (https://overpass-api.de/api/interpreter): HttpException: HTTP 502: # 502 Gateway Timeout
+
+This Overpass API server is currently at capacity. All query workers are busy
+and the request queue is full.
+
+## What to do
+
+Retry your request using exponential backoff: wait a short interval, then retry.
+If the request fails again, double the wait time and retry again.
+
+## F
+Overpass xato (https://maps.mail.ru/osm/tools/overpass/api/interpreter): HttpException: HTTP 504: <html>
+<head><title>504 Gateway Time-out</title></head>
+<body>
+<center><h1>504 Gateway Time-out</h1></center>
+<hr><center>nginx</center>
+</body>
+</html>
+
+Overpass: https://overpass.private.coffee/api/interpreter, 1 KB, 815 ms
+Unhandled exception:
+FormatException: Unexpected character (at character 1)
+<?xml version="1.0" encoding="UTF-8"?>
+^
+
+#0      _ChunkedJsonParser.fail (dart:convert-patch/convert_patch.dart:1466:5)
+#1      _ChunkedJsonParser.parseNumber (dart:convert-patch/convert_patch.dart:1332:9)
+#2      _ChunkedJsonParser.parse (dart:convert-patch/convert_patch.dart:934:22)
+#3      _parseJson (dart:convert-patch/convert_patch.dart:35:10)
+#4      JsonDecoder.convert (dart:convert/json.dart:640:36)
+#5      JsonCodec.decode (dart:convert/json.dart:219:41)
+#6      jsonDecode (dart:convert/json.dart:160:12)
+#7      main (file:///home/runner/work/safe-road/safe-road/mobile/tool/road_probe.dart:94:20)
+<asynchronous suspension>

@@ -1,0 +1,31 @@
+    NotificationRecord(0x03a42f28: pkg=uz.saferoad.safe_road user=UserHandle{0} id=75415 tag=null importance=2 key=0|uz.saferoad.safe_road|75415|null|10167: Notification(channel=geolocator_channel_01 shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0x00000000 vis=PRIVATE))
+      uid=10167 userId=0
+      opPkg=uz.saferoad.safe_road
+      icon=Icon(typ=RESOURCE pkg=uz.saferoad.safe_road id=0x7f0c0000)
+      flags=0x62
+      pri=1
+      key=0|uz.saferoad.safe_road|75415|null|10167
+      seen=false
+      groupKey=0|uz.saferoad.safe_road|75415|null|10167
+      fullscreenIntent=null
+      contentIntent=PendingIntent{83a2db6: PendingIntentRecord{2492587 uz.saferoad.safe_road startActivity (whitelist: 338e39e:+30s0ms)}}
+      deleteIntent=null
+      number=0
+      groupAlertBehavior=0
+--
+          android.appInfo=ApplicationInfo (ApplicationInfo{b771ab7 uz.saferoad.safe_road})
+          android.showWhen=Boolean (true)
+          android.largeIcon=null
+          android.infoText=null
+--
+      AppSettings: uz.saferoad.safe_road (10167)
+        NotificationChannel{mId='geolocator_channel_01', mName=Haydash rejimi, mDescription=, mImportance=2, mBypassDnd=false, mLockscreenVisibility=-1000, mSound=content://settings/system/notification_sound, mLights=false, mLightColor=0, mVibration=null, mUserLockedFields=0, mFgServiceShown=true, mVibrationEnabled=false, mShowBadge=true, mDeleted=false, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=0, mParent=null, mConversationId=null, mDemoted=false, mImportantConvo=false}
+      AppSettings: android (1000)
+        NotificationChannel{mId='NETWORK_ALERTS', mName=Network alerts, mDescription=, mImportance=4, mBypassDnd=false, mLockscreenVisibility=-1000, mSound=content://settings/system/notification_sound, mLights=false, mLightColor=0, mVibration=null, mUserLockedFields=0, mFgServiceShown=false, mVibrationEnabled=false, mShowBadge=true, mDeleted=false, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null, mBlockableSystem=true, mAllowBubbles=-1, mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=4, mParent=null, mConversationId=null, mDemoted=false, mImportantConvo=false}
+--
+      key='uz.saferoad.safe_road',
+      numEnqueuedByApp=1,
+      numPostedByApp=1,
+      numUpdatedByApp=0,
+--
+    post_frequency{user_id=0,pkg=uz.saferoad.safe_road,day=0,count=1,muted=1/1,demoted=1}
