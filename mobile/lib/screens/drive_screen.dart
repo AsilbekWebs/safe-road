@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/curve_announcer.dart';
 import '../core/curve_detector.dart';
+import '../core/road_weather.dart';
 import '../core/road_info.dart';
 import '../data/avatars.dart';
 import '../data/models.dart';
@@ -368,7 +369,7 @@ class _TopCard extends StatelessWidget {
         children: [
           if (lvl != AlertLevel.info && m.title.isNotEmpty) ...[
             _AlertBar(level: lvl, title: m.title, subtitle: m.subtitle),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
           ],
           body,
         ],
@@ -417,7 +418,7 @@ class _AlertBar extends StatelessWidget {
     final danger = level == AlertLevel.danger;
     final c = danger ? AppColors.red : AppColors.orange;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(14)),
       child: Row(
         children: [
@@ -427,9 +428,14 @@ class _AlertBar extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 16)),
+                Text(title,
+                    maxLines: 2,
+                    style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 15, height: 1.15)),
                 if (subtitle.isNotEmpty)
-                  Text(subtitle, style: const TextStyle(color: Colors.black87, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  Text(subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.black87, fontSize: 12, fontWeight: FontWeight.w600)),
               ],
             ),
           ),
@@ -448,26 +454,31 @@ class _CurveBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = monitor;
     final a = m.ahead!;
+    final compact = MediaQuery.sizeOf(context).width < 380;
     final cur = m.currentCurve;
     final next = m.nextCurve;
     // Burilishning ichida bo'lsak va keyingisi uzoq bo'lsa — joriy burilish ko'rsatiladi.
     final inCurve = cur != null && cur.curve.severity >= 1 && (next == null || next.startM > 150);
     final show = inCurve ? cur : next;
+    final glyph = compact ? 74.0 : 88.0;
     Widget hero;
     if (show == null) {
       hero = Row(
         children: [
-          const CurveGlyph(points: [], color: AppColors.green),
+          CurveGlyph(points: const [], color: AppColors.green, size: glyph),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("To'g'ri yo'l", style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.green)),
+                const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text("To'g'ri yo'l",
+                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.green)),
+                ),
                 Text(
-                  a.length >= 1400
-                      ? 'Oldingi ${formatDistance(a.length)} da keskin burilish yo\'q'
-                      : 'Oldingi ${formatDistance(a.length)} da keskin burilish yo\'q (yo\'l davomi aniqlanmadi)',
+                  "Oldingi ${formatDistance(a.length)} da keskin burilish yo'q",
                   style: const TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
               ],
@@ -480,29 +491,33 @@ class _CurveBody extends StatelessWidget {
       final col = AppColors.severity(c.severity);
       hero = Row(
         children: [
-          CurveGlyph(points: CurveGlyph.sliceFor(a.pts, c), color: col),
-          const SizedBox(width: 12),
+          CurveGlyph(points: CurveGlyph.sliceFor(a.pts, c), color: col, size: glyph),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  inCurve ? 'Burilishdasiz' : formatDistance(show.startM),
-                  style: TextStyle(
-                    fontSize: inCurve ? 24 : 34,
-                    fontWeight: FontWeight.w900,
-                    height: 1.05,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    inCurve ? 'Burilishdasiz' : formatDistance(show.startM),
+                    style: TextStyle(
+                      fontSize: inCurve ? 26 : 36,
+                      fontWeight: FontWeight.w900,
+                      height: 1.05,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
-                Text(curveTitle(c),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: col)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(curveTitle(c), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: col)),
+                ),
                 const SizedBox(height: 2),
                 Text(
-                  'R ${c.radius.round()} m · ${c.turnDeg.round()}°'
-                  '${c.seriesNext ? ' · ketma-ket' : ''} · ${show.surfaceName.toLowerCase()}',
+                  'R ${c.radius.round()} m · ${c.turnDeg.round()}°${c.seriesNext ? ' · ketma-ket' : ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
@@ -510,10 +525,10 @@ class _CurveBody extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Column(
             children: [
-              SpeedSign(value: show.advised, size: 70, pulse: true),
+              SpeedSign(value: show.advised, size: compact ? 58 : 70, pulse: true),
               const SizedBox(height: 3),
               const Text('tavsiya', style: TextStyle(fontSize: 11, color: AppColors.muted)),
             ],
@@ -529,17 +544,17 @@ class _CurveBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         hero,
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         RoadStrip(curves: a.curves, length: a.length),
-        if (later.isNotEmpty) ...[
-          const SizedBox(height: 6),
+        if (later.isNotEmpty && m.level == AlertLevel.info) ...[
+          const SizedBox(height: 4),
           Row(
             children: [
               const Text('Keyin:', style: TextStyle(color: AppColors.muted, fontSize: 12)),
               const SizedBox(width: 6),
               for (final c in later) ...[
                 _NextChip(view: c),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
               ],
             ],
           ),
@@ -570,12 +585,12 @@ class _NextChip extends StatelessWidget {
             Icon(view.curve.left ? Icons.turn_left : Icons.turn_right, size: 16, color: col),
             const SizedBox(width: 3),
             Flexible(
-              child: Text(
-                '${formatDistance(view.startM)}${view.advised == null ? '' : ' · ${view.advised}'}',
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                softWrap: false,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${formatDistance(view.startM)}${view.advised == null ? '' : ' · ${view.advised}'}',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
               ),
             ),
           ],
@@ -641,6 +656,21 @@ class _Pill extends StatelessWidget {
       );
 }
 
+/// Ob-havo qisqa: "Sovuq −8°C".
+String _weatherShort(RoadWeather w) {
+  final t = '${w.temperature.round()}°C';
+  switch (w.surfaceId) {
+    case 'ice':
+      return 'Muz xavfi $t';
+    case 'snow':
+      return 'Qor $t';
+    case 'wet':
+      return w.label.startsWith('Sovuq') ? 'Sovuq $t' : "Ho'l yo'l $t";
+    default:
+      return w.label.startsWith('Tuman') ? 'Tuman $t' : 'Quruq $t';
+  }
+}
+
 class _BottomPanel extends StatelessWidget {
   const _BottomPanel({required this.monitor, required this.onToggle});
   final DriveMonitor monitor;
@@ -667,15 +697,14 @@ class _BottomPanel extends StatelessWidget {
           color: a.surfaceKind == SurfaceKind.gravel || a.surfaceKind == SurfaceKind.dirt ? AppColors.orange : null,
         ),
         if (a.maxSpeed != null) InfoChip(icon: Icons.speed, text: 'Cheklov ${a.maxSpeed}'),
-        if (a.lanes != null) InfoChip(icon: Icons.view_week_outlined, text: '${a.lanes} qator'),
       ],
       if (w != null)
         InfoChip(
           icon: w.dangerous ? Icons.ac_unit : (w.surfaceId == 'wet' ? Icons.water_drop : Icons.wb_sunny_outlined),
-          text: w.label,
+          text: _weatherShort(w),
           color: w.dangerous ? AppColors.red : (w.surfaceId == 'wet' ? AppColors.yellow : null),
         ),
-      if (g != null && a != null)
+      if (g != null && a != null && (g.nowGrade * 100).round().abs() >= 4)
         InfoChip(
           icon: g.nowGrade < 0 ? Icons.trending_down : Icons.trending_up,
           text: g.label,
@@ -689,68 +718,71 @@ class _BottomPanel extends StatelessWidget {
           text: '${a.unpavedKind == SurfaceKind.dirt ? 'Tuproq' : "Shag'al"} ${formatDistance(a.unpavedAtM!)}',
           color: AppColors.orange,
         ),
-      if (a != null && a.bridgeAtM != null)
-        InfoChip(icon: Icons.water, text: "Ko'prik ${formatDistance(a.bridgeAtM!)}"),
+      if (a != null && a.bridgeAtM != null) InfoChip(icon: Icons.water, text: "Ko'prik ${formatDistance(a.bridgeAtM!)}"),
+      if (a != null && a.lanes != null) InfoChip(icon: Icons.view_week_outlined, text: '${a.lanes} qator'),
     ];
+    final sub = m.running
+        ? '${formatDuration(m.elapsed)} · ${(m.distanceM / 1000).toStringAsFixed(1)} km · ${m.curvesPassed} burilish'
+        : (a?.roadType ?? 'Oldindagi burilishlarni oldindan aytadi');
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      padding: const EdgeInsets.all(12),
       decoration: _glass(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              SpeedDial(speed: speed, color: speedColor),
-              const SizedBox(width: 12),
+              SpeedDial(speed: speed, color: speedColor, size: 80),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      a?.roadTitle ?? (m.running ? 'Yo\'l aniqlanmoqda' : 'Safe Road — burilish yordamchisi'),
+                      a?.roadTitle ?? (m.running ? "Yo'l aniqlanmoqda" : 'Safe Road'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                     ),
-                    if (a != null && a.roadTitle != a.roadType)
-                      Text(a.roadType, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-                    const SizedBox(height: 6),
-                    Wrap(spacing: 6, runSpacing: 6, children: chips),
+                    Text(sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                    const SizedBox(height: 7),
+                    SizedBox(
+                      height: 28,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: chips.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 6),
+                        itemBuilder: (_, i) => chips[i],
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (m.running)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${formatDuration(m.elapsed)} · ${(m.distanceM / 1000).toStringAsFixed(1)} km · '
-                    'burilishlar ${m.curvesPassed}',
-                    style: const TextStyle(color: AppColors.muted, fontSize: 13),
-                  ),
-                ),
-                SizedBox(
-                  height: 50,
-                  child: OutlinedButton.icon(
-                    onPressed: onToggle,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.red,
-                      side: const BorderSide(color: AppColors.red, width: 2),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              if (m.running) ...[
+                const SizedBox(width: 8),
+                Material(
+                  color: AppColors.red.withValues(alpha: 0.15),
+                  shape: const CircleBorder(side: BorderSide(color: AppColors.red, width: 2)),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onToggle,
+                    child: const SizedBox(
+                      width: 56,
+                      height: 56,
+                      child: Icon(Icons.stop_rounded, color: AppColors.red, size: 32, semanticLabel: "To'xtatish"),
                     ),
-                    icon: const Icon(Icons.stop_rounded),
-                    label: const Text("To'xtatish", style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   ),
                 ),
               ],
-            )
-          else
+            ],
+          ),
+          if (!m.running) ...[
+            const SizedBox(height: 12),
             SizedBox(
-              height: 56,
+              height: 54,
               child: FilledButton.icon(
                 onPressed: onToggle,
                 style: FilledButton.styleFrom(
@@ -762,6 +794,7 @@ class _BottomPanel extends StatelessWidget {
                 label: const Text('Safarni boshlash', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
               ),
             ),
+          ],
         ],
       ),
     );

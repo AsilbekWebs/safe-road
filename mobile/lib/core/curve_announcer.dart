@@ -6,7 +6,6 @@ import 'dart:math' as math;
 
 import 'curve_detector.dart';
 import 'physics.dart';
-import 'road_graph.dart';
 
 class Phrase {
   const Phrase(this.clips, this.text, {this.critical = false});
@@ -101,10 +100,13 @@ String curveTitle(RoadCurve c) {
   }
 }
 
+/// Aytilgan burilish: yo'l bo'ylab boshlanishi va tugashi (odometr bo'yicha, metr).
+/// Burilish har soniyada qayta aniqlanadi, eng keskin nuqtasi siljib turadi; shuning uchun
+/// burilish uning oralig'i bo'yicha taniladi.
 class _Said {
-  _Said(this.lat, this.lon, this.at);
-  final double lat;
-  final double lon;
+  _Said(this.from, this.to, this.at);
+  final double from;
+  final double to;
   final DateTime at;
   bool slow = false;
 }
@@ -126,17 +128,25 @@ class CurveAnnouncer {
   static bool isSignificant(CurveView c, double speedKmh) =>
       c.curve.severity >= 1 || (c.advised != null && c.advised! < speedKmh + 5);
 
-  _Said? _find(CurveView c) {
+  _Said? _find(CurveView c, double odo) {
+    final from = odo + c.startM, to = odo + c.endM;
     for (final s in _said) {
-      if (haversineM(s.lat, s.lon, c.apexLat, c.apexLon) < 30) return s;
+      if (from <= s.to + 20 && to >= s.from - 20) return s;
     }
     return null;
   }
 
-  /// [curves] — masofa bo'yicha tartiblangan. Hozir aytiladigan xabar (yoki bo'sh ro'yxat).
-  List<Phrase> update({required double speedKmh, required List<CurveView> curves, DateTime? now}) {
+  _Said _remember(CurveView c, double odo, DateTime t) {
+    final s = _Said(odo + c.startM, odo + c.endM, t);
+    _said.add(s);
+    return s;
+  }
+
+  /// [curves] — masofa bo'yicha tartiblangan; [odometer] — yurilgan masofa (metr).
+  /// Hozir aytiladigan xabar (yoki bo'sh ro'yxat).
+  List<Phrase> update({required double speedKmh, required List<CurveView> curves, double odometer = 0, DateTime? now}) {
     final t = now ?? DateTime.now();
-    _said.removeWhere((s) => t.difference(s.at) > const Duration(minutes: 20));
+    _said.removeWhere((s) => s.to < odometer - 300 || t.difference(s.at) > const Duration(minutes: 30));
     if (speedKmh < 8) return const [];
     final bucket = announceDistance(speedKmh);
     for (var i = 0; i < curves.length; i++) {
@@ -144,10 +154,9 @@ class CurveAnnouncer {
       if (c.endM <= 0) continue;
       if (c.startM > bucket + 20) break;
       if (!isSignificant(c, speedKmh)) continue;
-      final said = _find(c);
+      final said = _find(c, odometer);
       if (said == null) {
-        final rec = _Said(c.apexLat, c.apexLon, t);
-        _said.add(rec);
+        _remember(c, odometer, t);
         if (c.startM < 15) continue; // burilishning o'zidamiz: oldindan aytishga kech
         final series = <CurveView>[c];
         var j = i;
@@ -156,7 +165,7 @@ class CurveAnnouncer {
           series.add(curves[j]);
         }
         for (final s in series.skip(1)) {
-          if (_find(s) == null) _said.add(_Said(s.apexLat, s.apexLon, t));
+          if (_find(s, odometer) == null) _remember(s, odometer, t);
         }
         return [introPhrase(series, speedKmh)];
       }

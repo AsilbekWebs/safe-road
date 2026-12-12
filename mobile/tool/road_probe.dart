@@ -71,8 +71,10 @@ Future<void> main() async {
   ];
   const filter = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|track|'
       'motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)\$';
-  final query = '[out:json][timeout:60];way(around:4000,${midLat.toStringAsFixed(5)},${midLon.toStringAsFixed(5)})'
-      '["highway"~"$filter"];out geom;';
+  final dLat = 4000 / 110540, dLon = 4000 / (111320 * math.cos(midLat * math.pi / 180));
+  String f(double v) => v.toStringAsFixed(5);
+  final query = '[out:json][timeout:60];way["highway"~"$filter"]'
+      '(${f(midLat - dLat)},${f(midLon - dLon)},${f(midLat + dLat)},${f(midLon + dLon)});out geom;';
   String? body;
   for (final e in endpoints) {
     try {

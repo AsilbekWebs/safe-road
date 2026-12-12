@@ -16,8 +16,13 @@ class GradeInfo {
   final double steepestDownAtM;
 
   /// [elev] — har [spacing] metrda balandliklar (yo'l bo'ylab).
-  static GradeInfo? fromProfile(List<double> elev, double spacing) {
-    if (elev.length < 4) return null;
+  static GradeInfo? fromProfile(List<double> raw, double spacing) {
+    if (raw.length < 4) return null;
+    // Relyef modeli 90 m aniqlikda: qo'shni nuqtalar bo'yicha tekislanadi.
+    final elev = [
+      for (var i = 0; i < raw.length; i++)
+        (raw[i] + raw[math.max(0, i - 1)] + raw[math.min(raw.length - 1, i + 1)]) / 3,
+    ];
     final k = math.min(6, elev.length - 1);
     final now = (elev[k] - elev[0]) / (k * spacing);
     final w = math.min(8, elev.length - 1);
@@ -34,8 +39,8 @@ class GradeInfo {
 
   String get label {
     final p = (nowGrade * 100).round();
-    if (p >= 3) return 'Qiyalik $p%';
-    if (p <= -3) return 'Pastlik ${-p}%';
+    if (p >= 4) return 'Qiyalik $p%';
+    if (p <= -4) return 'Pastlik ${-p}%';
     return 'Tekis yo\'l';
   }
 }

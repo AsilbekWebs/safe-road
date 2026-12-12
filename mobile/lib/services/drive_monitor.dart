@@ -103,6 +103,11 @@ class DriveMonitor extends ChangeNotifier {
   final Map<String, DateTime> _cooldown = {};
   final Set<String> _eventSaid = {};
 
+  /// Yurilgan masofa (safar va oldindan ko'rish rejimida ham), metr: oldindagi burilishlar va
+  /// hodisalar yo'l bo'ylab shu o'lchov bilan taniladi.
+  double _odo = 0;
+  final List<_Mark> _marks = [];
+
   Position? _headingFrom;
   double? _heading;
   RoadMatch? _match;
@@ -139,7 +144,6 @@ class DriveMonitor extends ChangeNotifier {
   String? _weatherWarned;
   DateTime _lastSlowVoice = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastLog = DateTime.fromMillisecondsSinceEpoch(0);
-  final Set<String> _passed = {};
 
   double? get heading => _heading;
   CarAvatar get avatar => avatarById(store.avatarId);
@@ -283,7 +287,7 @@ class DriveMonitor extends ChangeNotifier {
     _cooldown.clear();
     _announcer.reset();
     _eventSaid.clear();
-    _passed.clear();
+    _marks.clear();
     _weatherWarned = null;
     level = AlertLevel.info;
   }
@@ -295,6 +299,9 @@ class DriveMonitor extends ChangeNotifier {
     gpsAccuracy = p.accuracy;
     final v = _speedOf(p);
     speedKmh = v * 3.6;
+    if (prev != null && v > 1.0) {
+      _odo += Geolocator.distanceBetween(prev.latitude, prev.longitude, p.latitude, p.longitude);
+    }
     if (trip) {
       if (speedKmh > maxSpeedKmh) maxSpeedKmh = speedKmh;
       if (prev != null && v > 1.0) {
@@ -392,7 +399,9 @@ class DriveMonitor extends ChangeNotifier {
       }
     }
     final ref = w.ref, name = w.name;
-    final label = [if (ref != null && ref.isNotEmpty) ref, if (name != null && name.isNotEmpty) name].join(' · ');
+    final label = (name != null && ref != null && name.contains(ref))
+        ? name
+        : [if (ref != null && ref.isNotEmpty) ref, if (name != null && name.isNotEmpty) name].join(' · ');
     ahead = AheadState(
       pts: q,
       path: [for (var i = 0; i < q.length; i += 2) LatLng(g.proj.latOf(q[i]), g.proj.lonOf(q[i]))],
@@ -494,7 +503,7 @@ class DriveMonitor extends ChangeNotifier {
       t = 'Tezlikni ${next.advised} km/soatgacha pasaytiring';
       s = '${curveTitle(next.curve)}: ${next.startM.round()} m';
       if (trip) {
-        _record('curve-${next.apexLat.toStringAsFixed(4)},${next.apexLon.toStringAsFixed(4)}', 'warning',
+        _record('curve-${((_odo + next.startM) / 150).round()}', 'warning',
             'Burilish oldidan tezlik ${speedKmh.round()} km/soat (tavsiya ${next.advised})', p,
             next.advised!.toDouble());
       }
@@ -510,13 +519,12 @@ class DriveMonitor extends ChangeNotifier {
     if (!trip) return;
 
     // Burilishdan o'tildi: hisob uchun.
-    if (cur != null) {
-      final key = '${cur.apexLat.toStringAsFixed(4)},${cur.apexLon.toStringAsFixed(4)}';
-      if (cur.curve.severity >= 1 && _passed.add(key)) curvesPassed++;
+    if (cur != null && cur.curve.severity >= 1 && _markNew('curve', _odo + cur.startM, _odo + cur.endM)) {
+      curvesPassed++;
     }
 
     // Ovozli xabarlar.
-    for (final ph in _announcer.update(speedKmh: speedKmh, curves: a?.curves ?? const [])) {
+    for (final ph in _announcer.update(speedKmh: speedKmh, curves: a?.curves ?? const [], odometer: _odo)) {
       alerts.say(ph);
       final first = a?.curves.isNotEmpty == true ? a!.curves.first : null;
       events.add(TripEventData(
@@ -539,17 +547,14 @@ class DriveMonitor extends ChangeNotifier {
     if (a != null && speedKmh > 15) {
       final un = a.unpavedAtM;
       if (un != null && un <= 300 && a.unpavedLat != null) {
-        final key = 'unpaved-${a.unpavedLat!.toStringAsFixed(3)},${a.unpavedLon!.toStringAsFixed(3)}';
-        if (_eventSaid.add(key)) {
+        if (_markNew('unpaved', _odo + un, _odo + un)) {
           final id = a.unpavedKind == SurfaceKind.dirt ? 'dirt' : 'gravel';
           alerts.say(Phrase([id], voiceClipTexts[id]!));
         }
       }
       final rb = a.roundaboutAtM;
       if (rb != null && rb <= 200) {
-        final ll = a.latLngAt(rb);
-        final key = 'rb-${ll.latitude.toStringAsFixed(4)},${ll.longitude.toStringAsFixed(4)}';
-        if (_eventSaid.add(key)) {
+        if (_markNew('roundabout', _odo + rb, _odo + rb)) {
           final d = CurveAnnouncer.distanceClip(rb);
           alerts.say(Phrase([d, 'roundabout'], '${voiceClipTexts[d]} ${voiceClipTexts['roundabout']}.'));
         }
@@ -560,7 +565,7 @@ class DriveMonitor extends ChangeNotifier {
       final since = distanceM - (_gradeAtTrip ?? distanceM);
       final at = gr.steepestDownAtM - since;
       final key = 'descent-${(distanceM / 3000).floor()}';
-      if (at >= -50 && at <= 400 && speedKmh > 20 && _eventSaid.add(key)) {
+      if (gr.steepestDown <= -0.07 && at >= -50 && at <= 400 && speedKmh > 20 && _eventSaid.add(key)) {
         alerts.say(Phrase(const ['descent'], 'Oldinda tik pastlik'));
       }
     }
@@ -570,6 +575,16 @@ class DriveMonitor extends ChangeNotifier {
       alerts.say(Phrase(w.dangerous ? const ['slippery'] : const [], w.warning!, critical: w.dangerous));
       events.add(TripEventData(kind: 'warning', message: w.warning!, happenedAt: DateTime.now(), speedKmh: speedKmh));
     }
+  }
+
+  /// Yo'l bo'ylab [from]–[to] oralig'idagi [kind] hodisasi yangi bo'lsa — true (va eslab qoladi).
+  bool _markNew(String kind, double from, double to) {
+    _marks.removeWhere((m) => m.to < _odo - 500);
+    for (final m in _marks) {
+      if (m.kind == kind && from <= m.to + 40 && to >= m.from - 40) return false;
+    }
+    _marks.add(_Mark(kind, from, to));
+    return true;
   }
 
   /// Hodisani yozadi; bir xil hodisa 30 soniyada bir martadan ko'p yozilmaydi.
@@ -633,4 +648,11 @@ class DriveMonitor extends ChangeNotifier {
     _preview?.cancel();
     super.dispose();
   }
+}
+
+class _Mark {
+  _Mark(this.kind, this.from, this.to);
+  final String kind;
+  final double from;
+  final double to;
 }

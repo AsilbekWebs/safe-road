@@ -28,22 +28,24 @@ void main() {
     test('60 km/soatda 300 m qolganda aytiladi, bir marta', () {
       final a = CurveAnnouncer();
       expect(a.update(speedKmh: 60, curves: [view(500)]), isEmpty);
-      final p = a.update(speedKmh: 60, curves: [view(310)]);
+      final p = a.update(speedKmh: 60, curves: [view(310)], odometer: 190);
       expect(p, hasLength(1));
       expect(p.first.clips, ['d300', 'turn_r2', 'speed', 'n40']);
       expect(p.first.text, "Uch yuz metrdan keyin o'ngga keskin burilish. Tavsiya etilgan tezlik qirq.");
-      expect(a.update(speedKmh: 60, curves: [view(290)]), isEmpty);
+      expect(a.update(speedKmh: 60, curves: [view(290)], odometer: 210), isEmpty);
+      // eng keskin nuqtasi siljigan va ikkiga bo'lingan bo'lsa ham qayta aytilmaydi
+      expect(a.update(speedKmh: 60, curves: [view(270), view(300)], odometer: 230), isEmpty);
     });
 
     test('Tezlik kamaymasa, yaqinlashganda "Tezlikni pasaytiring"', () {
       final a = CurveAnnouncer();
       a.update(speedKmh: 70, curves: [view(480)]);
-      expect(a.update(speedKmh: 70, curves: [view(300)]), isEmpty);
-      expect(a.update(speedKmh: 70, curves: [view(120)]), isEmpty);
-      final p = a.update(speedKmh: 70, curves: [view(95)]);
+      expect(a.update(speedKmh: 70, curves: [view(300)], odometer: 180), isEmpty);
+      expect(a.update(speedKmh: 70, curves: [view(120)], odometer: 360), isEmpty);
+      final p = a.update(speedKmh: 70, curves: [view(95)], odometer: 385);
       expect(p.single.clips, ['slowdown']);
       expect(p.single.critical, isTrue);
-      expect(a.update(speedKmh: 70, curves: [view(60)]), isEmpty);
+      expect(a.update(speedKmh: 70, curves: [view(60)], odometer: 420), isEmpty);
     });
 
     test('Sekin ketayotganda tezlik aytilmaydi (yumshoq burilish uchun)', () {
@@ -60,7 +62,9 @@ void main() {
       ]);
       expect(p.single.clips, ['d300', 'series', 'speed', 'n35']);
       // ikkinchisi alohida aytilmaydi
-      expect(a.update(speedKmh: 50, curves: [view(250, lat: 41.01, advised: 35)]), isEmpty);
+      expect(a.update(speedKmh: 50, curves: [view(250, lat: 41.01, advised: 35)], odometer: 130), isEmpty);
+      // keyingi, yangi burilish aytiladi
+      expect(a.update(speedKmh: 50, curves: [view(290, lat: 41.02)], odometer: 400), hasLength(1));
     });
 
     test("Joyida turganda gapirmaydi", () {

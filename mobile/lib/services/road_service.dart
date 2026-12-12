@@ -164,30 +164,62 @@ class RoadService extends ChangeNotifier {
   }
 
   Future<List<OsmWay>> _fetch(double lat, double lon, double radius) async {
+    // To'rtburchak (bbox) so'rovi Overpass'da "around" dan ancha tez bajariladi; doira shu kvadrat ichida.
+    final dLat = radius / 110540;
+    final dLon = radius / (111320 * math.cos(lat * math.pi / 180));
+    String f(double v) => v.toStringAsFixed(5);
     final q = '[out:json][timeout:25];'
-        'way(around:${radius.round()},${lat.toStringAsFixed(5)},${lon.toStringAsFixed(5)})'
-        '["highway"~"$highwayFilter"];out geom;';
+        'way["highway"~"$highwayFilter"](${f(lat - dLat)},${f(lon - dLon)},${f(lat + dLat)},${f(lon + dLon)});'
+        'out geom;';
+    // Serverlar ba'zan band bo'ladi (javob 30–40 s): ikkitasiga birdan so'rov yuboriladi,
+    // birinchi kelgan javob olinadi; ikkalasi ham xato bersa, qolganlari ketma-ket sinaladi.
+    final first = [_endpoint % endpoints.length, (_endpoint + 1) % endpoints.length];
+    try {
+      return await _race([for (final i in first) _fetchFrom(i, q)]);
+    } catch (e) {
+      debugPrint('SR road race failed: $e');
+    }
     Object? lastErr;
-    for (var k = 0; k < endpoints.length; k++) {
-      final i = (_endpoint + k) % endpoints.length;
+    for (var k = 2; k < endpoints.length; k++) {
       try {
-        final res = await http
-            .post(Uri.parse(endpoints[i]),
-                headers: const {'User-Agent': 'SafeRoad/0.4 (uz.saferoad.safe_road; Android)'}, body: {'data': q})
-            .timeout(const Duration(seconds: 35));
-        if (res.statusCode != 200) {
-          lastErr = 'HTTP ${res.statusCode} (${endpoints[i]})';
-          continue;
-        }
-        final ways = await compute(_parseOverpass, res.body);
-        _endpoint = i;
-        return ways;
+        return await _fetchFrom((_endpoint + k) % endpoints.length, q);
       } catch (e) {
         lastErr = e;
       }
     }
     if (lastErr is Exception) throw lastErr;
     throw Exception('$lastErr');
+  }
+
+  Future<List<OsmWay>> _fetchFrom(int i, String q) async {
+    final res = await http
+        .post(Uri.parse(endpoints[i]),
+            headers: const {'User-Agent': 'SafeRoad/0.4 (uz.saferoad.safe_road; Android)'}, body: {'data': q})
+        .timeout(const Duration(seconds: 50));
+    if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode} (${endpoints[i]})');
+    final body = res.body;
+    if (!body.trimLeft().startsWith('{')) {
+      final head = body.substring(0, math.min(120, body.length)).replaceAll(RegExp(r'\s+'), ' ');
+      throw Exception('JSON emas (${endpoints[i]}): $head');
+    }
+    final ways = await compute(_parseOverpass, body);
+    debugPrint('SR road source ${endpoints[i]}');
+    _endpoint = i;
+    return ways;
+  }
+
+  /// Birinchi muvaffaqiyatli natija; hammasi xato bo'lsa — oxirgi xato.
+  static Future<T> _race<T>(List<Future<T>> futures) {
+    final c = Completer<T>();
+    var failed = 0;
+    for (final f in futures) {
+      f.then((v) {
+        if (!c.isCompleted) c.complete(v);
+      }, onError: (Object e) {
+        if (++failed == futures.length && !c.isCompleted) c.completeError(e);
+      });
+    }
+    return c.future;
   }
 
   bool _needsRebuild(double lat, double lon) {
